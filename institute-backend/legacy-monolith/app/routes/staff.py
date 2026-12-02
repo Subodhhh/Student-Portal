@@ -281,7 +281,6 @@ def list_staff(q: str | None = Query(default=None, max_length=100), role: Role |
     all_assignments = db.scalars(select(StaffRoleAssignment).where(StaffRoleAssignment.staff_id.in_(staff_ids))).all()
     
     # GROUP THEM IN MEMORY
-    from collections import defaultdict
     assignments_by_staff = defaultdict(list)
     for a in all_assignments:
         assignments_by_staff[a.staff_id].append(a)
