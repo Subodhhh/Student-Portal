@@ -1,0 +1,420 @@
+/* =========================
+   STUDENT LAYOUT
+   ========================= */
+.student-layout {
+  display: flex;
+  min-height: 100vh;
+  background-color: var(--color-bg-body);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+/* =========================
+   DESKTOP SIDEBAR SHELL
+   ========================= */
+.desktop-sidebar-container {
+  flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  z-index: 40;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  transition: width 0.3s ease;
+}
+
+/* =========================
+   SIDEBAR
+   ========================= */
+.student-sidebar {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  transition: width 0.3s ease;
+}
+
+.student-sidebar.sidebar-expanded { width: 290px; }
+.student-sidebar.sidebar-collapsed { width: 84px; }
+
+.student-sidebar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 80px;
+  padding: 0 22px;
+  border-bottom: 1px solid var(--border);
+}
+
+.student-sidebar.sidebar-collapsed .student-sidebar-top {
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+}
+
+.student-logo {
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.student-sidebar.sidebar-collapsed .student-logo {
+  font-size: 1.1rem;
+  color: var(--color-primary);
+}
+
+.sidebar-toggle {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  font-size: 1.1rem;
+  font-weight: bold;
+  line-height: 1;
+  color: var(--text-secondary);
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.sidebar-toggle:hover {
+  color: var(--color-primary);
+  background: var(--primary-light);
+}
+
+/* =========================
+   NAV
+   ========================= */
+.student-nav {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 20px 14px;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.student-sidebar.sidebar-collapsed .student-nav {
+  padding: 20px 10px;
+}
+
+.student-nav a {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 18px;
+  font-size: 1.05rem;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  color: var(--text-secondary);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.student-sidebar.sidebar-collapsed .student-nav a {
+  justify-content: center;
+  padding: 14px 0;
+}
+
+.student-nav a:hover {
+  color: var(--text-primary);
+  background: var(--surface-soft);
+}
+
+/* Active item: blue instead of purple */
+.student-nav a.active {
+  color: var(--color-primary);
+  background: var(--primary-light);
+  border-color: #bfdbfe;
+}
+
+.sidebar-nav-icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+}
+
+.sidebar-nav-icon svg {
+  width: 24px;
+  height: 24px;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* =========================
+   MAIN CONTENT AREA
+   ========================= */
+.student-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-x: hidden;
+}
+
+/* Pages now carry their own padding, so the wrapper adds none. */
+.student-content {
+  flex: 1;
+  padding: 0;
+}
+
+/* =========================
+   HEADER
+   ========================= */
+.student-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 80px;
+  padding: 0 40px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.student-header-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.mobile-menu-button {
+  display: none;
+  padding: 0;
+  font-size: 1.6rem;
+  color: var(--text-primary);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.student-page-heading h1 {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.student-page-heading p {
+  margin: 2px 0 0;
+  font-size: 0.92rem;
+  color: var(--text-secondary);
+}
+
+.student-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+/* =========================
+   NOTIFICATION BELL
+   ========================= */
+.notification-button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  color: var(--text-secondary);
+  background: none;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.notification-button svg {
+  width: 22px;
+  height: 22px;
+}
+
+.notification-button:hover {
+  color: var(--color-primary);
+  background: var(--primary-light);
+}
+
+.notification-badge {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--color-text-white);
+  background: var(--color-error-text);
+  border-radius: 9px;
+}
+
+/* =========================
+   PROFILE MENU
+   ========================= */
+.student-profile-menu {
+  position: relative;
+}
+
+.student-avatar-button {
+  padding: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.student-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--color-primary);
+  background: var(--primary-light);
+  border: 1px solid #bfdbfe;
+  border-radius: 50%;
+}
+
+.student-avatar-small {
+  width: 36px;
+  height: 36px;
+  font-size: 0.9rem;
+}
+
+.student-profile-dropdown {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  z-index: 50;
+  width: 260px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  animation: fadeIn 0.2s ease-out;
+}
+
+.student-profile-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.student-profile-info strong {
+  display: block;
+  font-size: 0.97rem;
+  color: var(--text-primary);
+}
+
+.student-profile-info span:not(.student-avatar) {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.student-profile-divider {
+  height: 1px;
+  margin: 14px 0;
+  background: var(--border);
+}
+
+.logout-button {
+  width: 100%;
+  padding: 10px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--color-error-text);
+  background: var(--color-error-bg);
+  border: 1px solid var(--color-error-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.logout-button:hover:not(:disabled) { background: var(--color-error-border); }
+.logout-button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.logout-error {
+  margin: 8px 0 0;
+  font-size: 0.8rem;
+  text-align: center;
+  color: var(--color-error-text);
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(-5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* =========================
+   MOBILE
+   ========================= */
+.mobile-sidebar-container,
+.mobile-sidebar-overlay {
+  display: none;
+}
+
+@media (max-width: 1024px) {
+  .desktop-sidebar-container { display: none; }
+  .mobile-menu-button { display: block; }
+
+  .mobile-sidebar-overlay {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: rgba(15, 23, 42, 0.4);
+    backdrop-filter: blur(2px);
+    opacity: 0;
+    visibility: hidden;
+    transition: all 0.3s ease;
+  }
+
+  .mobile-sidebar-overlay.visible {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .mobile-sidebar-container {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 60;
+    width: 290px;
+    background: var(--surface);
+    transform: translateX(-100%);
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.1);
+  }
+
+  .mobile-sidebar-container.open {
+    transform: translateX(0);
+  }
+
+  .student-header { padding: 0 16px; }
+  .student-page-heading h1 { font-size: 1.15rem; }
+  .student-page-heading p { display: none; }
+}

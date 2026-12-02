@@ -3,8 +3,8 @@
 
   * The GitHub Pages workflow (deploy-pages.yml) is disabled; if its push trigger is ever restored it must again be
     path-filtered to the Student frontend (an Institute-only change must not trigger it, every Student change must).
-  * The Cloudflare Pages demo workflow (cloudflare-pages-demo.yml) runs only for feature/* and Institute-Student-Portal
-    pushes and pull requests, may deploy only for a push to Institute-Student-Portal, only through the protected
+  * The Cloudflare Pages demo workflow (cloudflare-pages-demo.yml) runs only for feature/* and Final-Portal
+    pushes and pull requests, may deploy only for a push to Final-Portal, only through the protected
     "cloudflare-demo" environment, and only that job may see the two Cloudflare secrets. Nothing in it may target main,
     QA or dev.
   * No Institute workflow may deploy anything, reference repository secrets, or use a database URL that is not a
@@ -122,7 +122,7 @@ def check() -> list:
 
 CLOUDFLARE_WORKFLOW = "cloudflare-pages-demo.yml"
 CLOUDFLARE_SECRETS = {"CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"}
-RELEASE_BRANCH = "Institute-Student-Portal"
+RELEASE_BRANCH = "Final-Portal"
 RELEASE_REF = f"refs/heads/{RELEASE_BRANCH}"
 # The ONLY condition under which a job may deploy or read a secret. Compared exactly (whitespace-normalised), so an
 # added `|| ...` or a different event/branch can never widen it.

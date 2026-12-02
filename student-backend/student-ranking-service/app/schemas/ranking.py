@@ -17,7 +17,7 @@ class RankingItem(BaseModel):
 
 class SubjectRanking(BaseModel):
     subject: str
-    total_students: int              # students who were delivered questions for this subject and have a result
+    total_students: int               # students who were delivered questions for this subject and have a result
     my_rank: int | None
     my_score: Marks | None
     my_max_marks: Marks | None = None

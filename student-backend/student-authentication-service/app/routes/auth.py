@@ -117,7 +117,7 @@ def login(
         key="session_id",
         value=session_id,
         httponly=True,
-        secure=settings.session_cookie_secure,
+        secure=settings.session_cookie_secure,     # SESSION_COOKIE_SECURE=false is set explicitly for local http development
         samesite="lax",
         max_age=1800,
     )

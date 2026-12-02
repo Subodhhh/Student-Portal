@@ -79,10 +79,13 @@ def get_ranking(
 def rank(entries: list[dict], student_id: str, *, raw_marks_order: bool) -> dict:
     """Standard competition ranking by percentage of the delivered maximum (1, 1, 3): equal percentages share a rank, compared exactly
     (fractions, never rounded floats). raw_marks_order only orders entries inside a shared rank (overall ranking); it never splits it."""
+    
     def pct(e):
-        return Fraction(e["obtained_marks"]) / Fraction(e["max_marks"])        # exact: Fraction(Decimal) has no rounding
+        if not e.get("max_marks"):                  # a missing or zero maximum ranks as 0%, never a division error
+            return Fraction(0, 1)
+        return Fraction(e["obtained_marks"] or 0) / Fraction(e["max_marks"])        # exact: Fraction(Decimal) has no rounding
 
-    entries = sorted(entries, key=lambda e: (-pct(e), -e["obtained_marks"] if raw_marks_order else 0, e["student_name"], e["student_id"]))
+    entries = sorted(entries, key=lambda e: (-pct(e), -e.get("obtained_marks", 0) if raw_marks_order else 0, e["student_name"], e["student_id"]))
     leaderboard, previous, current = [], None, 0
     for index, e in enumerate(entries, start=1):
         if pct(e) != previous:

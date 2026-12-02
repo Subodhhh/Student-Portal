@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { PROFILE_API_URL } from "../../services/api";
-import "../../styles/profile.css";
+import { PROFILE_API_URL } from "../../hooks/api";
+import "../../styles/ProfilePage.css";
 
 type StudentProfile = {
   student_id: string;

@@ -14,7 +14,7 @@ describe("Student counts", () => {
     fireEvent.click(screen.getByRole("button", { name: /30 students: Students assigned to Daily Physics/ }));
     const dialog = await screen.findByRole("dialog", { name: "Students assigned to Daily Physics" });
     expect(within(dialog).getByText("The students this exam is assigned to.")).toBeTruthy();
-    expect(await within(dialog).findByText("30 students")).toBeTruthy();               // the list's total is the count
+    expect(await within(dialog).findByText("30 students found")).toBeTruthy();               // the list's total is the count
     expect(within(dialog).getByText("STU000001")).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: /next/i }));
     expect(await within(dialog).findByText("STU000030")).toBeTruthy();

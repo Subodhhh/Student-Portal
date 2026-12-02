@@ -284,6 +284,7 @@ NEW_ROUTES = {
     ("GET", f"{API}/paper-versions/{{pv_id}}/answer-key"),                        # answer key PDF, separately authorized
     ("PATCH", f"{API}/enrollments/{{enrollment_id}}/academic-profile"),          # Class / Academic Year per enrollment
     ("POST", f"{API}/enrollments/{{enrollment_id}}/password-setup-link"),         # staff-initiated password setup link
+    ("POST", f"{API}/enrollments/bulk-upload"),                                   # enroll a list of students (enrollment.manage per row's branch)
     ("POST", f"{API}/paper-versions/{{pv_id}}/revisions"),
     ("POST", f"{API}/paper-versions/{{pv_id}}/recognition-preview"),               # live preview of a correction (nothing stored)
     ("POST", f"{API}/branches/{{branch_id}}/subjects/{{subject_id}}/recognition-preview"),   # live preview in the import Review

@@ -1,9 +1,9 @@
 name: Cloudflare Pages demo
 
 # Development demo of both portals on Cloudflare Pages (docs/demo/CLOUDFLARE_DEMO.md).
-#   * build: runs on every push to a feature/* branch or Institute-Student-Portal and on pull requests touching the
+#   * build: runs on every push to a feature/* branch or Final-Portal and on pull requests touching the
 #     frontends; lint, test, build, validate the Pages Functions bundle. Never deploys and never sees a secret.
-#   * deploy: ONLY for a push to Institute-Student-Portal (the consolidated development branch). Runs in the protected
+#   * deploy: ONLY for a push to Final-Portal (the consolidated development branch). Runs in the protected
 #     "cloudflare-demo" environment: its required reviewer must approve every deployment, its deployment-branch rule
 #     admits only that branch, and only it holds the Cloudflare secrets. Feature pushes and pull requests can never
 #     deploy or read those secrets.
@@ -12,7 +12,7 @@ name: Cloudflare Pages demo
 
 on:
   push:
-    branches: ["feature/**", "Institute-Student-Portal"]   # no paths filter: the deploying-branch push must always run
+    branches: ["feature/**", "Final-Portal"]   # no paths filter: the deploying-branch push must always run
   pull_request:
     paths: ["student-frontend/**", "institute-frontend/**", "deploy/tunnel/**", ".github/workflows/cloudflare-pages-demo.yml"]
 
@@ -55,7 +55,7 @@ jobs:
       - name: Same-origin API base URLs
         env:
           PORTAL: ${{ matrix.portal }}
-          DEPLOYING: ${{ github.event_name == 'push' && github.ref == 'refs/heads/Institute-Student-Portal' }}
+          DEPLOYING: ${{ github.event_name == 'push' && github.ref == 'refs/heads/Final-Portal' }}
           STUDENT_PAGES_URL: ${{ vars.STUDENT_PAGES_URL }}
           INSTITUTE_PAGES_URL: ${{ vars.INSTITUTE_PAGES_URL }}
         run: |
@@ -105,7 +105,7 @@ jobs:
   deploy:
     name: Deploy ${{ matrix.portal }}
     needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/Institute-Student-Portal'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/Final-Portal'
     runs-on: ubuntu-latest
     environment: cloudflare-demo
     strategy:

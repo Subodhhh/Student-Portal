@@ -52,13 +52,13 @@ the Institute's Origin check refuses them and cookies are not shared, so do not 
 
 Workflow: [.github/workflows/cloudflare-pages-demo.yml](../../.github/workflows/cloudflare-pages-demo.yml).
 
-**Branch policy:** development happens on `Institute-Student-Portal`. Nothing in this workflow is pushed or merged to
+**Branch policy:** development happens on `Final-Portal`. Nothing in this workflow is pushed or merged to
 `main`, `QA` or `dev`, and no pull request targets them. (A manual "Run workflow" would need the file on the default
 branch, so it is not used.)
 
 * Pushes to any `feature/*` branch and pull requests only **build and validate** (lint, tests, build, bundle check,
   Functions compile, proxy tests). They never deploy and never see a Cloudflare secret.
-* A deployment happens only for a push to **`Institute-Student-Portal`**. Every such push builds and then queues a deploy
+* A deployment happens only for a push to **`Final-Portal`**. Every such push builds and then queues a deploy
   job in the protected `cloudflare-demo` environment that **waits for your approval**; a push you do not approve is
   never deployed.
 
@@ -70,7 +70,7 @@ Settings:
   production-branch label, not a GitHub branch. These are public values; they end up in the bundles.
 * Settings → Environments → **New environment `cloudflare-demo`**:
   * Required reviewers: yourself (every deployment waits for this approval).
-  * Deployment branches and tags: "Selected branches and tags" → add the branch rule `Institute-Student-Portal`
+  * Deployment branches and tags: "Selected branches and tags" → add the branch rule `Final-Portal`
     only. No other branch can then deploy or read the environment's secrets, even with an edited workflow.
   * Untick "Allow administrators to bypass configured protection rules".
   * Environment secrets: `CLOUDFLARE_API_TOKEN` (the `github-pages-deploy` token), `CLOUDFLARE_ACCOUNT_ID`.
@@ -78,9 +78,9 @@ Settings:
 
 Deploy (from `~/Institute-Student-Portal`, once the commit is reviewed):
 ```bash
-git push origin Institute-Student-Portal
+git push origin Final-Portal
 ```
-Then Actions → "Cloudflare Pages demo" → the run for `Institute-Student-Portal` → review → approve the
+Then Actions → "Cloudflare Pages demo" → the run for `Final-Portal` → review → approve the
 `cloudflare-demo` deployment. Never force-push the branch without explicit approval; to go back, use "Rollback to this
 deployment" in the Cloudflare Pages project.
 
