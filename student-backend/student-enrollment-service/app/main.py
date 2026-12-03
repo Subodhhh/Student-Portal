@@ -17,8 +17,8 @@ app.add_middleware(
         for origin in settings.cors_origins.split(",")
     ],
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allow_headers=["Content-Type"],
 )
 
 app.include_router(enrollment_router)

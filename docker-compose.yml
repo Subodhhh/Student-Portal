@@ -41,7 +41,7 @@ services:
       - POSTGRES_USER=postgres
       - POSTGRES_PASSWORD=your_super_secret_master_password
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
@@ -85,7 +85,7 @@ services:
       REDIS_URL: redis://student-auth-redis:6379
       INSTITUTE_SERVICE_API_KEYS: ${STUDENT_AUTH_SERVICE_KEY:-}
     ports:
-      - "8002:8000"
+      - "127.0.0.1:8002:8000"
     healthcheck:
       <<: *student_health
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/ready', timeout=3)"]
@@ -105,7 +105,7 @@ services:
       FORWARDED_ALLOW_IPS: "10.231.47.2"   # proxy headers trusted from portal-edge only (deploy/tunnel)
       REDIS_URL: redis://student-auth-redis:6379
     ports:
-      - "8003:8001"
+      - "127.0.0.1:8003:8001"
     healthcheck: *student_health
     depends_on:
       redis: {condition: service_healthy}
@@ -125,7 +125,7 @@ services:
       # Institute -> Student read-projection sync (providers, branches, batches, enrollments).
       INSTITUTE_SERVICE_API_KEYS: ${STUDENT_ENROLLMENT_SERVICE_KEY:-}
     ports:
-      - "8004:8001"
+      - "127.0.0.1:8004:8001"
     healthcheck: *student_health
     depends_on:
       redis: {condition: service_healthy}
@@ -144,7 +144,7 @@ services:
       REDIS_URL: redis://student-auth-redis:6379
       INSTITUTE_SERVICE_API_KEYS: ${STUDENT_TEST_SERVICE_KEY:-},${STUDENT_ATTEMPT_TEST_SERVICE_KEY:-}   # Institute exam service, Student attempt service
     ports:
-      - "8005:8001"
+      - "127.0.0.1:8005:8001"
     healthcheck: *student_health
     depends_on:
       redis: {condition: service_healthy}
@@ -165,7 +165,7 @@ services:
       STUDENT_TEST_SERVICE_URL: http://student-test-service:8001   # paper-choice eligibility (Global Tests)
       STUDENT_TEST_SERVICE_API_KEY: ${STUDENT_ATTEMPT_TEST_SERVICE_KEY:-}
     ports:
-      - "8006:8001"
+      - "127.0.0.1:8006:8001"
     healthcheck: *student_health
     depends_on:
       redis: {condition: service_healthy}
@@ -184,7 +184,7 @@ services:
       REDIS_URL: redis://student-auth-redis:6379
       INSTITUTE_SERVICE_API_KEYS: ${STUDENT_RESULT_SERVICE_KEY:-}
     ports:
-      - "8007:8001"
+      - "127.0.0.1:8007:8001"
     healthcheck: *student_health
     depends_on:
       redis: {condition: service_healthy}
@@ -202,7 +202,7 @@ services:
       FORWARDED_ALLOW_IPS: "10.231.47.2"   # proxy headers trusted from portal-edge only (deploy/tunnel)
       REDIS_URL: redis://student-auth-redis:6379
     ports:
-      - "8008:8001"
+      - "127.0.0.1:8008:8001"
     healthcheck: *student_health
     depends_on:
       redis: {condition: service_healthy}
@@ -222,7 +222,7 @@ services:
       INSTITUTE_SERVICE_API_KEYS: ${STUDENT_NOTIFICATION_SERVICE_KEY:-}
       NOTIFICATION_CREATE_API_KEYS: ${STUDENT_NOTIFICATION_CREATE_KEY:-}
     ports:
-      - "8009:8001"
+      - "127.0.0.1:8009:8001"
     healthcheck: *student_health
     depends_on:
       redis: {condition: service_healthy}
@@ -490,7 +490,7 @@ services:
     environment:
       REDIS_URL: redis://student-auth-redis:6379
     ports:
-      - "8012:8001"
+      - "127.0.0.1:8012:8001"
     volumes:
       - institute-files:/var/institute/files
     depends_on:
