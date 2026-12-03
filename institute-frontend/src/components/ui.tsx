@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import '../styles/ui.css';
 import { useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
@@ -183,7 +184,8 @@ export function Modal({
     };
   }, [titleId]);
 
-  return (
+  // Portalled to <body>: inside an ancestor with overflow:hidden or a transform (e.g. a hovered .stat tile) a fixed modal is clipped.
+  return createPortal(
     <div className="modal-backdrop">
       <div
         ref={ref}
@@ -198,7 +200,8 @@ export function Modal({
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
