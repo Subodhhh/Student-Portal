@@ -118,7 +118,7 @@ function NodeItem({ node, text, manager, providerView, busy, onDialog, onChange 
               onClick={() => onChange(() => removeAlias(a.alias_id))}> ×</button>}</span>
         ))}
         {manager && active && (
-          <span className="row">
+          <span className="taxonomy-actions">
             {child && <Button small variant="secondary" onClick={() => onDialog({ kind: "add", level: child, parent: node })}>Add {WORD[child]}</Button>}
             {edit && <>
               <Button small variant="secondary" onClick={() => onDialog({ kind: "rename", node })}>Rename</Button>
@@ -129,7 +129,7 @@ function NodeItem({ node, text, manager, providerView, busy, onDialog, onChange 
           </span>
         )}
         {edit && node.status === "RETIRED" && (
-          <Button small variant="secondary" busy={busy} onClick={() => onChange(() => updateNode(node.node_id, { status: "ACTIVE" }))}>Restore</Button>
+          <span className="taxonomy-actions"><Button small variant="secondary" busy={busy} onClick={() => onChange(() => updateNode(node.node_id, { status: "ACTIVE" }))}>Restore</Button></span>
         )}
       </div>
       {node.children.length > 0 && (
