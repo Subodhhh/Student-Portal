@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy.exc import IntegrityError, InternalError, ProgrammingError
 
 from tests.test_marking_migrations_pg import QUESTION, SUBJECT, seed_whole_number_data
-from tests.test_paper_migration_0006_pg import AFTER_PAPER, PAPER_HEAD, alembic, db, head, paper_at, run, sql  # noqa: F401
+from tests.test_paper_migration_0006_pg import AFTER_REFUSED_DOWNGRADE, AFTER_PAPER, PAPER_HEAD, alembic, db, head, paper_at, run, sql  # noqa: F401
 from tests.test_paper_migration_0006_pg import pytestmark  # noqa: F401
 
 BEFORE = "0014_three_scope_question_bank"
@@ -42,7 +42,7 @@ def test_existing_mcq_versions_upgrade_unchanged_and_the_three_shapes_are_enforc
     at_0014_with_data(db)
     before = sql(db, f"select stem, option_a, correct_option, marks_positive from question_versions where question_id = '{QUESTION}'")
     run(db, "paper", "upgrade", "head")
-    assert head(db) == PAPER_HEAD == "0018_question_bank_search"
+    assert head(db) == PAPER_HEAD == "0019_taxonomy_platform_children"
     assert sql(db, f"select stem, option_a, correct_option, marks_positive, question_type, content from question_versions "
                    f"where question_id = '{QUESTION}'") == [(*before[0], "MCQ_SINGLE", None)]
 
@@ -92,7 +92,7 @@ def test_downgrade_refuses_while_msq_or_nat_exists(db):
     run(db, "paper", "upgrade", "head")
     nat = typed_question(db, "NUMERICAL")
     refused = alembic(db, "paper", "downgrade", BEFORE)
-    assert refused.returncode != 0 and "Downgrade refused" in refused.stderr and head(db) == PAPER_HEAD
+    assert refused.returncode != 0 and "Downgrade refused" in refused.stderr and head(db) == AFTER_REFUSED_DOWNGRADE
     sql(db, f"delete from bank_questions where question_id = '{nat}'")
     run(db, "paper", "downgrade", BEFORE)
     assert head(db) == BEFORE

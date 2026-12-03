@@ -1,0 +1,803 @@
+{
+ "subject": "Physics",
+ "chapters": [
+  {
+   "name": "Units and Measurements",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Physical quantities, SI units and systems of units",
+     "subtopics": []
+    },
+    {
+     "name": "Dimensions and dimensional analysis",
+     "subtopics": []
+    },
+    {
+     "name": "Significant figures and rounding",
+     "subtopics": []
+    },
+    {
+     "name": "Errors in measurement",
+     "subtopics": []
+    },
+    {
+     "name": "Least count, Vernier callipers and screw gauge",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Kinematics",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Scalars and vectors: addition, resolution, dot and cross product",
+     "subtopics": []
+    },
+    {
+     "name": "Motion in a straight line",
+     "subtopics": []
+    },
+    {
+     "name": "Graphs of motion",
+     "subtopics": []
+    },
+    {
+     "name": "Relative velocity",
+     "subtopics": []
+    },
+    {
+     "name": "Motion in a plane",
+     "subtopics": []
+    },
+    {
+     "name": "Projectile motion",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Laws of Motion",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Newton's laws of motion",
+     "subtopics": []
+    },
+    {
+     "name": "Inertia, momentum and impulse",
+     "subtopics": []
+    },
+    {
+     "name": "Free body diagrams and connected bodies",
+     "subtopics": []
+    },
+    {
+     "name": "Friction: static, kinetic and rolling",
+     "subtopics": []
+    },
+    {
+     "name": "Dynamics of circular motion",
+     "subtopics": []
+    },
+    {
+     "name": "Non-inertial frames and pseudo forces",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Work, Energy and Power",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Work done by constant and variable forces",
+     "subtopics": []
+    },
+    {
+     "name": "Kinetic energy and work-energy theorem",
+     "subtopics": []
+    },
+    {
+     "name": "Potential energy and conservative forces",
+     "subtopics": []
+    },
+    {
+     "name": "Conservation of mechanical energy",
+     "subtopics": []
+    },
+    {
+     "name": "Power",
+     "subtopics": []
+    },
+    {
+     "name": "Collisions: elastic and inelastic",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "System of Particles and Rotational Motion",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Centre of mass",
+     "subtopics": []
+    },
+    {
+     "name": "Conservation of linear momentum and variable mass systems",
+     "subtopics": []
+    },
+    {
+     "name": "Torque and angular momentum",
+     "subtopics": []
+    },
+    {
+     "name": "Moment of inertia and theorems of axes",
+     "subtopics": []
+    },
+    {
+     "name": "Rotational kinematics and dynamics",
+     "subtopics": []
+    },
+    {
+     "name": "Rolling motion",
+     "subtopics": []
+    },
+    {
+     "name": "Equilibrium of rigid bodies",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Gravitation",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Universal law of gravitation",
+     "subtopics": []
+    },
+    {
+     "name": "Acceleration due to gravity and its variation",
+     "subtopics": []
+    },
+    {
+     "name": "Gravitational field and potential",
+     "subtopics": []
+    },
+    {
+     "name": "Gravitational potential energy and escape velocity",
+     "subtopics": []
+    },
+    {
+     "name": "Orbital motion and satellites",
+     "subtopics": []
+    },
+    {
+     "name": "Kepler's laws",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Mechanical Properties of Solids",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Stress and strain",
+     "subtopics": []
+    },
+    {
+     "name": "Hooke's law and elastic moduli",
+     "subtopics": []
+    },
+    {
+     "name": "Elastic potential energy",
+     "subtopics": []
+    },
+    {
+     "name": "Stress-strain curve",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Mechanical Properties of Fluids",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Pressure and Pascal's law",
+     "subtopics": []
+    },
+    {
+     "name": "Buoyancy and Archimedes' principle",
+     "subtopics": []
+    },
+    {
+     "name": "Streamline flow and equation of continuity",
+     "subtopics": []
+    },
+    {
+     "name": "Bernoulli's principle and its applications",
+     "subtopics": []
+    },
+    {
+     "name": "Viscosity, Stokes' law and terminal velocity",
+     "subtopics": []
+    },
+    {
+     "name": "Surface tension, angle of contact and capillarity",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Thermal Properties of Matter",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Temperature and thermal expansion",
+     "subtopics": []
+    },
+    {
+     "name": "Specific heat and calorimetry",
+     "subtopics": []
+    },
+    {
+     "name": "Change of state and latent heat",
+     "subtopics": []
+    },
+    {
+     "name": "Heat transfer: conduction, convection and radiation",
+     "subtopics": []
+    },
+    {
+     "name": "Newton's law of cooling",
+     "subtopics": []
+    },
+    {
+     "name": "Black body radiation, Stefan-Boltzmann and Wien's laws",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Kinetic Theory of Gases",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Ideal gas equation and gas laws",
+     "subtopics": []
+    },
+    {
+     "name": "Kinetic theory and pressure of an ideal gas",
+     "subtopics": []
+    },
+    {
+     "name": "Rms, average and most probable speeds",
+     "subtopics": []
+    },
+    {
+     "name": "Degrees of freedom and law of equipartition of energy",
+     "subtopics": []
+    },
+    {
+     "name": "Specific heat capacities of gases",
+     "subtopics": []
+    },
+    {
+     "name": "Mean free path",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Thermodynamics",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Thermal equilibrium and zeroth law",
+     "subtopics": []
+    },
+    {
+     "name": "First law of thermodynamics",
+     "subtopics": []
+    },
+    {
+     "name": "Thermodynamic processes: isothermal, adiabatic, isobaric and isochoric",
+     "subtopics": []
+    },
+    {
+     "name": "Second law of thermodynamics",
+     "subtopics": []
+    },
+    {
+     "name": "Heat engines, refrigerators and Carnot cycle",
+     "subtopics": []
+    },
+    {
+     "name": "Entropy",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Oscillations",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Periodic motion and simple harmonic motion",
+     "subtopics": []
+    },
+    {
+     "name": "Energy in simple harmonic motion",
+     "subtopics": []
+    },
+    {
+     "name": "Spring-mass system and simple pendulum",
+     "subtopics": []
+    },
+    {
+     "name": "Combination of springs",
+     "subtopics": []
+    },
+    {
+     "name": "Damped and forced oscillations and resonance",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Waves",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Wave motion and types of waves",
+     "subtopics": []
+    },
+    {
+     "name": "Speed of a wave in a medium",
+     "subtopics": []
+    },
+    {
+     "name": "Superposition, interference and reflection of waves",
+     "subtopics": []
+    },
+    {
+     "name": "Standing waves in strings and organ pipes",
+     "subtopics": []
+    },
+    {
+     "name": "Beats",
+     "subtopics": []
+    },
+    {
+     "name": "Doppler effect",
+     "subtopics": []
+    },
+    {
+     "name": "Sound: intensity, loudness and Newton-Laplace formula",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Electric Charges and Fields",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Electric charge, conservation and quantisation",
+     "subtopics": []
+    },
+    {
+     "name": "Coulomb's law and superposition",
+     "subtopics": []
+    },
+    {
+     "name": "Electric field and field lines",
+     "subtopics": []
+    },
+    {
+     "name": "Electric dipole",
+     "subtopics": []
+    },
+    {
+     "name": "Electric flux and Gauss's law",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Electrostatic Potential and Capacitance",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Electric potential and potential energy",
+     "subtopics": []
+    },
+    {
+     "name": "Equipotential surfaces",
+     "subtopics": []
+    },
+    {
+     "name": "Conductors and insulators in electrostatic fields",
+     "subtopics": []
+    },
+    {
+     "name": "Capacitors and combinations of capacitors",
+     "subtopics": []
+    },
+    {
+     "name": "Dielectrics and polarisation",
+     "subtopics": []
+    },
+    {
+     "name": "Energy stored in a capacitor",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Current Electricity",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Electric current, drift velocity and mobility",
+     "subtopics": []
+    },
+    {
+     "name": "Ohm's law, resistivity and temperature dependence",
+     "subtopics": []
+    },
+    {
+     "name": "Resistors in series and parallel",
+     "subtopics": []
+    },
+    {
+     "name": "Cells, EMF and internal resistance",
+     "subtopics": []
+    },
+    {
+     "name": "Kirchhoff's laws",
+     "subtopics": []
+    },
+    {
+     "name": "Wheatstone bridge, metre bridge and potentiometer",
+     "subtopics": []
+    },
+    {
+     "name": "Electrical energy, power and heating effect",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Moving Charges and Magnetism",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Force on a moving charge in magnetic and electric fields",
+     "subtopics": []
+    },
+    {
+     "name": "Motion in a magnetic field and cyclotron",
+     "subtopics": []
+    },
+    {
+     "name": "Biot-Savart law and magnetic field of current-carrying conductors",
+     "subtopics": []
+    },
+    {
+     "name": "Ampere's circuital law and solenoid",
+     "subtopics": []
+    },
+    {
+     "name": "Force and torque on current-carrying conductors",
+     "subtopics": []
+    },
+    {
+     "name": "Moving coil galvanometer, ammeter and voltmeter",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Magnetism and Matter",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Bar magnet and magnetic dipole",
+     "subtopics": []
+    },
+    {
+     "name": "Earth's magnetism",
+     "subtopics": []
+    },
+    {
+     "name": "Magnetic properties of materials: dia, para and ferromagnetism",
+     "subtopics": []
+    },
+    {
+     "name": "Hysteresis, electromagnets and permanent magnets",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Electromagnetic Induction",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Faraday's and Lenz's laws",
+     "subtopics": []
+    },
+    {
+     "name": "Motional EMF",
+     "subtopics": []
+    },
+    {
+     "name": "Eddy currents",
+     "subtopics": []
+    },
+    {
+     "name": "Self and mutual inductance",
+     "subtopics": []
+    },
+    {
+     "name": "Growth and decay of current in LR circuits",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Alternating Current",
+   "part": 1,
+   "topics": [
+    {
+     "name": "AC voltage, RMS and peak values",
+     "subtopics": []
+    },
+    {
+     "name": "AC through resistor, inductor and capacitor",
+     "subtopics": []
+    },
+    {
+     "name": "LCR series circuit and resonance",
+     "subtopics": []
+    },
+    {
+     "name": "Power in AC circuits and power factor",
+     "subtopics": []
+    },
+    {
+     "name": "Transformers",
+     "subtopics": []
+    },
+    {
+     "name": "LC oscillations",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Electromagnetic Waves",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Displacement current",
+     "subtopics": []
+    },
+    {
+     "name": "Electromagnetic waves and their characteristics",
+     "subtopics": []
+    },
+    {
+     "name": "Electromagnetic spectrum",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Ray Optics and Optical Instruments",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Reflection of light and spherical mirrors",
+     "subtopics": []
+    },
+    {
+     "name": "Refraction and total internal reflection",
+     "subtopics": []
+    },
+    {
+     "name": "Lenses and lens maker's formula",
+     "subtopics": []
+    },
+    {
+     "name": "Prism and dispersion of light",
+     "subtopics": []
+    },
+    {
+     "name": "Optical phenomena in nature",
+     "subtopics": []
+    },
+    {
+     "name": "Microscopes and telescopes",
+     "subtopics": []
+    },
+    {
+     "name": "Human eye and defects of vision",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Wave Optics",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Huygens' principle",
+     "subtopics": []
+    },
+    {
+     "name": "Interference and Young's double slit experiment",
+     "subtopics": []
+    },
+    {
+     "name": "Diffraction at a single slit",
+     "subtopics": []
+    },
+    {
+     "name": "Polarisation and Brewster's law",
+     "subtopics": []
+    },
+    {
+     "name": "Resolving power",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Dual Nature of Radiation and Matter",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Photoelectric effect and Einstein's equation",
+     "subtopics": []
+    },
+    {
+     "name": "Photon and particle nature of light",
+     "subtopics": []
+    },
+    {
+     "name": "de Broglie wavelength and matter waves",
+     "subtopics": []
+    },
+    {
+     "name": "Davisson-Germer experiment",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Atoms",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Rutherford's model and alpha-particle scattering",
+     "subtopics": []
+    },
+    {
+     "name": "Bohr's model and hydrogen spectrum",
+     "subtopics": []
+    },
+    {
+     "name": "Energy levels and spectral series",
+     "subtopics": []
+    },
+    {
+     "name": "X-rays and Moseley's law",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Nuclei",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Nuclear size, composition and nuclear forces",
+     "subtopics": []
+    },
+    {
+     "name": "Mass defect and binding energy",
+     "subtopics": []
+    },
+    {
+     "name": "Radioactivity and the law of radioactive decay",
+     "subtopics": []
+    },
+    {
+     "name": "Nuclear fission and fusion",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Semiconductor Electronics",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Energy bands, intrinsic and extrinsic semiconductors",
+     "subtopics": []
+    },
+    {
+     "name": "p-n junction and diodes",
+     "subtopics": []
+    },
+    {
+     "name": "Rectifiers, Zener diode and special purpose diodes",
+     "subtopics": []
+    },
+    {
+     "name": "Transistors and amplifiers",
+     "subtopics": []
+    },
+    {
+     "name": "Digital electronics and logic gates",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Communication Systems",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Elements of a communication system",
+     "subtopics": []
+    },
+    {
+     "name": "Bandwidth of signals and transmission media",
+     "subtopics": []
+    },
+    {
+     "name": "Modulation and demodulation",
+     "subtopics": []
+    },
+    {
+     "name": "Propagation of electromagnetic waves",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Experimental Skills",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Measurement experiments with Vernier callipers, screw gauge and simple pendulum",
+     "subtopics": []
+    },
+    {
+     "name": "Experiments on elasticity, viscosity, surface tension and specific heat",
+     "subtopics": []
+    },
+    {
+     "name": "Experiments with electrical circuits, metre bridge and potentiometer",
+     "subtopics": []
+    },
+    {
+     "name": "Experiments on optics: lenses, mirrors, prism and refractive index",
+     "subtopics": []
+    },
+    {
+     "name": "Experiments on sound: resonance tube",
+     "subtopics": []
+    }
+   ]
+  }
+ ]
+}

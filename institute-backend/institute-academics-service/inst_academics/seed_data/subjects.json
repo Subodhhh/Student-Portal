@@ -1,0 +1,10 @@
+[
+ {"code": "SUB001", "name": "Chemistry-I"},
+ {"code": "SUB002", "name": "Biology-I"},
+ {"code": "SUB003", "name": "Mathematics-I"},
+ {"code": "SUB004", "name": "Physics-I"},
+ {"code": "SUB005", "name": "Physics-II"},
+ {"code": "SUB006", "name": "Chemistry-II"},
+ {"code": "SUB007", "name": "Biology-II"},
+ {"code": "SUB008", "name": "Mathematics-II"}
+]

@@ -133,6 +133,7 @@ class ResolutionIn(Strict):
     action: Literal["MAP", "ALIAS", "CREATE"]
     node_id: UUID | None = None
     remember: bool = False
+    allow_similar: bool = False               # CREATE only: confirm that a value close to an existing name (SIMILAR_NAME, 409) is different
 
 
 # ------------------------------------------------------------------ helpers
@@ -520,17 +521,20 @@ def resolve_taxonomy(job_id: UUID, body: ResolutionIn, p: Principal = Depends(ge
     node = None
     if body.action in ("MAP", "ALIAS"):
         node = db.get(QuestionTaxonomyNode, body.node_id) if body.node_id else None
-        # the record must sit exactly where the value is used: same provider, subject, level and parent
-        if (node is None or node.provider_id != job.provider_id or node.subject_id != job.subject_id or node.level != body.level
+        # the record must sit exactly where the value is used: this provider's list or the platform's, same subject, level and parent
+        if (node is None or node.provider_id not in {job.provider_id, None} or node.subject_id != job.subject_id or node.level != body.level
                 or node.parent_id != body.parent_id or node.status != "ACTIVE"):
             raise api_error(422, "INVALID_NODE", "Choose an active record of this subject at the same place in the hierarchy.")
+        if body.action == "ALIAS" and not taxonomy_routes.may_manage(p, node.provider_id):
+            raise api_error(403, "FORBIDDEN", "Only platform administrators approve other spellings of a platform record; choose it and "
+                                              "tick “Remember this spelling” to ask them.")
     requested = False
     try:
         if body.action == "MAP":
             mappings = dict(job.taxonomy_mappings or {})
             mappings[rules.TaxonomyContext.mapping_key(body.level, body.parent_id, body.value)] = str(node.node_id)
             job.taxonomy_mappings = mappings
-            if body.remember and manager:
+            if body.remember and taxonomy_routes.may_manage(p, node.provider_id):
                 if taxonomy.find(db, job.provider_id, job.subject_id, body.level, body.parent_id, body.value)[0] is None:
                     taxonomy.add_alias(db, node, body.value, p.staff_id, _stored_ip(p))
             elif body.remember:
@@ -539,7 +543,8 @@ def resolve_taxonomy(job_id: UUID, body: ResolutionIn, p: Principal = Depends(ge
             taxonomy.add_alias(db, node, body.value, p.staff_id, _stored_ip(p))
         else:
             node = taxonomy.create_node(db, provider_id=job.provider_id, subject_id=job.subject_id, level=body.level,
-                                        parent_id=body.parent_id, name=body.value, staff_id=p.staff_id, ip=_stored_ip(p))
+                                        parent_id=body.parent_id, name=body.value, staff_id=p.staff_id, ip=_stored_ip(p),
+                                        allow_similar=body.allow_similar)
     except TaxonomyError as exc:
         db.rollback()
         raise api_error(exc.status, exc.code, exc.message)

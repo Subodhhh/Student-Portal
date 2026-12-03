@@ -1,0 +1,857 @@
+{
+ "subject": "Biology",
+ "chapters": [
+  {
+   "name": "The Living World",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Characteristics of living organisms",
+     "subtopics": []
+    },
+    {
+     "name": "Diversity in the living world",
+     "subtopics": []
+    },
+    {
+     "name": "Taxonomic categories and hierarchy",
+     "subtopics": []
+    },
+    {
+     "name": "Taxonomical aids",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Biological Classification",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Kingdom Monera",
+     "subtopics": []
+    },
+    {
+     "name": "Kingdom Protista",
+     "subtopics": []
+    },
+    {
+     "name": "Kingdom Fungi",
+     "subtopics": []
+    },
+    {
+     "name": "Kingdom Plantae and Kingdom Animalia",
+     "subtopics": []
+    },
+    {
+     "name": "Viruses, viroids and lichens",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Plant Kingdom",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Algae",
+     "subtopics": []
+    },
+    {
+     "name": "Bryophytes",
+     "subtopics": []
+    },
+    {
+     "name": "Pteridophytes",
+     "subtopics": []
+    },
+    {
+     "name": "Gymnosperms",
+     "subtopics": []
+    },
+    {
+     "name": "Angiosperms",
+     "subtopics": []
+    },
+    {
+     "name": "Plant life cycles and alternation of generations",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Animal Kingdom",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Basis of classification of animals",
+     "subtopics": []
+    },
+    {
+     "name": "Non-chordates: Porifera to Echinodermata",
+     "subtopics": []
+    },
+    {
+     "name": "Chordates: Cyclostomata to Mammalia",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Morphology of Flowering Plants",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Root, stem and leaf",
+     "subtopics": []
+    },
+    {
+     "name": "Inflorescence and flower",
+     "subtopics": []
+    },
+    {
+     "name": "Fruit and seed",
+     "subtopics": []
+    },
+    {
+     "name": "Families of flowering plants",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Anatomy of Flowering Plants",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Tissues: meristematic and permanent tissues",
+     "subtopics": []
+    },
+    {
+     "name": "Tissue systems",
+     "subtopics": []
+    },
+    {
+     "name": "Anatomy of dicot and monocot roots, stems and leaves",
+     "subtopics": []
+    },
+    {
+     "name": "Secondary growth",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Structural Organisation in Animals",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Animal tissues",
+     "subtopics": []
+    },
+    {
+     "name": "Morphology and anatomy of earthworm",
+     "subtopics": []
+    },
+    {
+     "name": "Morphology and anatomy of cockroach",
+     "subtopics": []
+    },
+    {
+     "name": "Morphology and anatomy of frog",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Cell: The Unit of Life",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Cell theory and overview of the cell",
+     "subtopics": []
+    },
+    {
+     "name": "Prokaryotic and eukaryotic cells",
+     "subtopics": []
+    },
+    {
+     "name": "Cell membrane and cell wall",
+     "subtopics": []
+    },
+    {
+     "name": "Endomembrane system and cell organelles",
+     "subtopics": []
+    },
+    {
+     "name": "Nucleus and chromosomes",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Biomolecules",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Chemical composition of living tissues",
+     "subtopics": []
+    },
+    {
+     "name": "Carbohydrates, lipids and proteins",
+     "subtopics": []
+    },
+    {
+     "name": "Nucleic acids",
+     "subtopics": []
+    },
+    {
+     "name": "Enzymes: properties and mechanism of action",
+     "subtopics": []
+    },
+    {
+     "name": "Metabolic pathways",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Cell Cycle and Cell Division",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Cell cycle and its phases",
+     "subtopics": []
+    },
+    {
+     "name": "Mitosis",
+     "subtopics": []
+    },
+    {
+     "name": "Meiosis",
+     "subtopics": []
+    },
+    {
+     "name": "Significance of cell division",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Transport in Plants",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Means of transport: diffusion, facilitated diffusion and active transport",
+     "subtopics": []
+    },
+    {
+     "name": "Water potential and osmosis",
+     "subtopics": []
+    },
+    {
+     "name": "Absorption and ascent of water",
+     "subtopics": []
+    },
+    {
+     "name": "Transpiration",
+     "subtopics": []
+    },
+    {
+     "name": "Translocation in the phloem",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Mineral Nutrition",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Essential mineral elements and deficiency symptoms",
+     "subtopics": []
+    },
+    {
+     "name": "Mechanism of absorption of minerals",
+     "subtopics": []
+    },
+    {
+     "name": "Nitrogen metabolism and biological nitrogen fixation",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Photosynthesis in Higher Plants",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Pigments and light reaction",
+     "subtopics": []
+    },
+    {
+     "name": "Electron transport and photophosphorylation",
+     "subtopics": []
+    },
+    {
+     "name": "Calvin cycle and C4 pathway",
+     "subtopics": []
+    },
+    {
+     "name": "Photorespiration",
+     "subtopics": []
+    },
+    {
+     "name": "Factors affecting photosynthesis",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Respiration in Plants",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Glycolysis and fermentation",
+     "subtopics": []
+    },
+    {
+     "name": "Aerobic respiration and Krebs cycle",
+     "subtopics": []
+    },
+    {
+     "name": "Electron transport system and oxidative phosphorylation",
+     "subtopics": []
+    },
+    {
+     "name": "Respiratory quotient and amphibolic pathway",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Plant Growth and Development",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Growth, differentiation and development",
+     "subtopics": []
+    },
+    {
+     "name": "Plant growth regulators",
+     "subtopics": []
+    },
+    {
+     "name": "Photoperiodism and vernalisation",
+     "subtopics": []
+    },
+    {
+     "name": "Seed dormancy",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Digestion and Absorption",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Human digestive system and digestive glands",
+     "subtopics": []
+    },
+    {
+     "name": "Digestion and absorption of food",
+     "subtopics": []
+    },
+    {
+     "name": "Disorders of the digestive system",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Breathing and Exchange of Gases",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Respiratory system and mechanism of breathing",
+     "subtopics": []
+    },
+    {
+     "name": "Exchange and transport of gases",
+     "subtopics": []
+    },
+    {
+     "name": "Regulation of respiration and respiratory disorders",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Body Fluids and Circulation",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Blood and lymph",
+     "subtopics": []
+    },
+    {
+     "name": "Human circulatory system and cardiac cycle",
+     "subtopics": []
+    },
+    {
+     "name": "Regulation of cardiac activity and ECG",
+     "subtopics": []
+    },
+    {
+     "name": "Disorders of the circulatory system",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Excretory Products and their Elimination",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Human excretory system",
+     "subtopics": []
+    },
+    {
+     "name": "Urine formation",
+     "subtopics": []
+    },
+    {
+     "name": "Regulation of kidney function",
+     "subtopics": []
+    },
+    {
+     "name": "Disorders of the excretory system",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Locomotion and Movement",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Types of movement",
+     "subtopics": []
+    },
+    {
+     "name": "Skeletal muscle and mechanism of contraction",
+     "subtopics": []
+    },
+    {
+     "name": "Skeletal system and joints",
+     "subtopics": []
+    },
+    {
+     "name": "Disorders of the muscular and skeletal system",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Neural Control and Coordination",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Neural system and neuron",
+     "subtopics": []
+    },
+    {
+     "name": "Nerve impulse and synapse",
+     "subtopics": []
+    },
+    {
+     "name": "Central and peripheral nervous system",
+     "subtopics": []
+    },
+    {
+     "name": "Sense organs: eye and ear",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Chemical Coordination and Integration",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Endocrine glands and hormones",
+     "subtopics": []
+    },
+    {
+     "name": "Mechanism of hormone action",
+     "subtopics": []
+    },
+    {
+     "name": "Disorders of endocrine glands",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Reproduction in Organisms",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Asexual reproduction",
+     "subtopics": []
+    },
+    {
+     "name": "Sexual reproduction",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Sexual Reproduction in Flowering Plants",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Flower structure, microsporogenesis and megasporogenesis",
+     "subtopics": []
+    },
+    {
+     "name": "Pollination",
+     "subtopics": []
+    },
+    {
+     "name": "Double fertilisation",
+     "subtopics": []
+    },
+    {
+     "name": "Post-fertilisation events: endosperm, embryo, seed and fruit",
+     "subtopics": []
+    },
+    {
+     "name": "Apomixis and polyembryony",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Human Reproduction",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Male and female reproductive systems",
+     "subtopics": []
+    },
+    {
+     "name": "Gametogenesis",
+     "subtopics": []
+    },
+    {
+     "name": "Menstrual cycle",
+     "subtopics": []
+    },
+    {
+     "name": "Fertilisation, implantation, pregnancy and parturition",
+     "subtopics": []
+    },
+    {
+     "name": "Lactation",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Reproductive Health",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Reproductive health problems and population control",
+     "subtopics": []
+    },
+    {
+     "name": "Birth control methods",
+     "subtopics": []
+    },
+    {
+     "name": "Sexually transmitted infections",
+     "subtopics": []
+    },
+    {
+     "name": "Infertility and assisted reproductive technologies",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Principles of Inheritance and Variation",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Mendel's laws of inheritance",
+     "subtopics": []
+    },
+    {
+     "name": "Incomplete dominance, codominance and multiple alleles",
+     "subtopics": []
+    },
+    {
+     "name": "Chromosomal theory, linkage and recombination",
+     "subtopics": []
+    },
+    {
+     "name": "Sex determination",
+     "subtopics": []
+    },
+    {
+     "name": "Mutations and genetic disorders",
+     "subtopics": []
+    },
+    {
+     "name": "Pedigree analysis",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Molecular Basis of Inheritance",
+   "part": 2,
+   "topics": [
+    {
+     "name": "DNA as genetic material and its structure",
+     "subtopics": []
+    },
+    {
+     "name": "DNA replication",
+     "subtopics": []
+    },
+    {
+     "name": "Transcription and genetic code",
+     "subtopics": []
+    },
+    {
+     "name": "Translation",
+     "subtopics": []
+    },
+    {
+     "name": "Regulation of gene expression: lac operon",
+     "subtopics": []
+    },
+    {
+     "name": "Human Genome Project and DNA fingerprinting",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Evolution",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Origin of life",
+     "subtopics": []
+    },
+    {
+     "name": "Evidences for evolution",
+     "subtopics": []
+    },
+    {
+     "name": "Darwinism and the modern synthetic theory",
+     "subtopics": []
+    },
+    {
+     "name": "Hardy-Weinberg principle",
+     "subtopics": []
+    },
+    {
+     "name": "Adaptive radiation and human evolution",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Human Health and Disease",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Common diseases in humans",
+     "subtopics": []
+    },
+    {
+     "name": "Immunity and vaccination",
+     "subtopics": []
+    },
+    {
+     "name": "AIDS",
+     "subtopics": []
+    },
+    {
+     "name": "Cancer",
+     "subtopics": []
+    },
+    {
+     "name": "Drugs and alcohol abuse",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Strategies for Enhancement in Food Production",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Animal husbandry",
+     "subtopics": []
+    },
+    {
+     "name": "Plant breeding",
+     "subtopics": []
+    },
+    {
+     "name": "Single cell protein and tissue culture",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Microbes in Human Welfare",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Microbes in household products and industrial products",
+     "subtopics": []
+    },
+    {
+     "name": "Sewage treatment",
+     "subtopics": []
+    },
+    {
+     "name": "Biogas production",
+     "subtopics": []
+    },
+    {
+     "name": "Biocontrol agents and biofertilisers",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Biotechnology: Principles and Processes",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Principles of biotechnology",
+     "subtopics": []
+    },
+    {
+     "name": "Tools of recombinant DNA technology",
+     "subtopics": []
+    },
+    {
+     "name": "Processes of recombinant DNA technology",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Biotechnology and its Applications",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Applications in agriculture",
+     "subtopics": []
+    },
+    {
+     "name": "Applications in medicine",
+     "subtopics": []
+    },
+    {
+     "name": "Transgenic animals and ethical issues",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Organisms and Populations",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Organism and its environment",
+     "subtopics": []
+    },
+    {
+     "name": "Population attributes and growth",
+     "subtopics": []
+    },
+    {
+     "name": "Population interactions",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Ecosystem",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Ecosystem structure and function",
+     "subtopics": []
+    },
+    {
+     "name": "Productivity",
+     "subtopics": []
+    },
+    {
+     "name": "Decomposition",
+     "subtopics": []
+    },
+    {
+     "name": "Energy flow, ecological pyramids and nutrient cycling",
+     "subtopics": []
+    },
+    {
+     "name": "Ecological succession",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Biodiversity and Conservation",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Biodiversity and its patterns",
+     "subtopics": []
+    },
+    {
+     "name": "Loss of biodiversity",
+     "subtopics": []
+    },
+    {
+     "name": "Conservation of biodiversity",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Environmental Issues",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Air and water pollution",
+     "subtopics": []
+    },
+    {
+     "name": "Solid waste and radioactive waste management",
+     "subtopics": []
+    },
+    {
+     "name": "Greenhouse effect and ozone depletion",
+     "subtopics": []
+    },
+    {
+     "name": "Deforestation",
+     "subtopics": []
+    }
+   ]
+  }
+ ]
+}

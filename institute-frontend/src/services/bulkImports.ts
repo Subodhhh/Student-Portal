@@ -50,7 +50,7 @@ export type TaxonomyIssue = { level: TaxonomyLevel; value: string; parent_id: st
 };
 export type TaxonomyNode = { node_id: string; parent_id: string | null; level: TaxonomyLevel; name: string; status: string };
 export type Resolution = { level: TaxonomyLevel; value: string; parent_id: string | null; action: "MAP" | "ALIAS" | "CREATE"; node_id?: string;
-  remember?: boolean };
+  remember?: boolean; allow_similar?: boolean };
 
 /** Files the server accepts, and its default size limit (BULK_IMPORT_MAX_BYTES). Checked here only to give an early message. */
 export const ACCEPTED_EXTENSIONS = [".xlsx", ".docx"];

@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy.exc import IntegrityError
 
 from tests.test_marking_migrations_pg import PROVIDER, SUBJECT, seed_whole_number_data
-from tests.test_paper_migration_0006_pg import AFTER_PAPER, PAPER_HEAD, alembic, db, head, paper_at, run, sql  # noqa: F401
+from tests.test_paper_migration_0006_pg import AFTER_REFUSED_DOWNGRADE, AFTER_PAPER, PAPER_HEAD, alembic, db, head, paper_at, run, sql  # noqa: F401
 from tests.test_paper_migration_0006_pg import pytestmark  # noqa: F401
 
 BEFORE = "0016_resumable_bulk_uploads"
@@ -36,7 +36,7 @@ def request(db, node: str, alias: str = "Newtons Laws") -> None:
 def test_upgrade_keeps_records_and_adds_the_platform_list_merging_and_requests(db):
     provider_chapter = at_0016_with_a_chapter(db)
     run(db, "paper", "upgrade", "head")
-    assert head(db) == PAPER_HEAD == "0018_question_bank_search"
+    assert head(db) == PAPER_HEAD == "0019_taxonomy_platform_children"
     assert sql(db, f"select provider_id, name, status, merged_into_id from question_taxonomy_nodes where node_id = '{provider_chapter}'") \
         == [(__import__("uuid").UUID(PROVIDER), "Laws of Motion", "ACTIVE", None)]
     platform = chapter(db, "Laws of Motion")                                  # the platform list is separate from the provider's
@@ -58,7 +58,7 @@ def test_downgrade_refuses_while_platform_records_or_requests_exist(db):
     platform = chapter(db, "Gravitation")
     request(db, platform)
     refused = alembic(db, "paper", "downgrade", BEFORE)
-    assert refused.returncode != 0 and "Downgrade refused" in refused.stderr and head(db) == PAPER_HEAD
+    assert refused.returncode != 0 and "Downgrade refused" in refused.stderr and head(db) == AFTER_REFUSED_DOWNGRADE
     sql(db, "delete from question_taxonomy_alias_requests")
     sql(db, f"delete from question_taxonomy_nodes where node_id = '{platform}'")
     run(db, "paper", "downgrade", BEFORE)

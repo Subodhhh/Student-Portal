@@ -725,3 +725,13 @@ def test_a_revocation_during_an_import_stops_it_at_the_next_claim(client, world,
         job = db.get(BulkImportJob, UUID(job_id))
         assert job.status == "FAILED" and job.imported_rows == 2                 # the first batch was imported while still allowed
     assert bank_count(db_factory) == 2
+
+
+def test_creating_a_value_close_to_an_existing_name_during_import_must_be_confirmed(client, world, bi, db_factory, store):
+    job_id = upload(client, world, bi, xlsx([q(chapter="Law of Motions", topic="")])).json()["job_id"]       # a typo of "Laws of Motion"
+    work(db_factory, store)
+    url = f"{API}/bulk-imports/{job_id}/taxonomy-resolutions"
+    body = {"level": "CHAPTER", "value": "Law of Motions", "action": "CREATE"}
+    r = client.post(url, json=body, headers=bi["h"]())
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "SIMILAR_NAME" and "Laws of Motion" in r.json()["detail"]["message"]
+    assert client.post(url, json={**body, "allow_similar": True}, headers=bi["h"]()).status_code == 200

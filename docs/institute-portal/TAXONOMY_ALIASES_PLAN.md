@@ -18,6 +18,43 @@ Library (pre-filled CBSE / ICSE / State boards / NEET / JEE lists) is deferred b
   names in practice. A records-only filter is left for later.
 * API parameter names: `provider_id` (absent = platform list) instead of `scope`; `value` instead of `q`.
 
+### Shared platform list + provider lists (2026-12-03, built and tested locally; migration 0019 not yet run anywhere)
+
+Owner decision: platform and Super administrators maintain ONE platform list of chapters/topics/subtopics per subject (no exam tag);
+every other role reads it. Each provider also keeps its own list. Typing a name (Bulk Upload, Add question, Classify) is matched
+against BOTH lists; the same name in both resolves to the platform's record.
+
+* A provider's topic/subtopic may sit under a PLATFORM chapter/topic (`_parent` accepts a platform parent). Platform records stay
+  read-only to providers (404 on change); providers may still request an alias on them.
+* A provider cannot create a name the platform already has at that place (409 NAME_TAKEN). Another provider's records never match.
+* Child-name uniqueness is per parent AND per list (migration 0019), so two providers can both add "Dynamics" under one platform chapter.
+* `tree` / `nodes` accept `include_platform=true` for a provider; question counts then cover only that provider's questions.
+* **Near-duplicates:** creating a name that nearly duplicates an existing one (this list's or the platform's: a typo, another
+  spelling) is refused with `SIMILAR_NAME` (409) until the caller confirms with `allow_similar` - in "Add chapter/topic/subtopic" and
+  in Bulk Upload's "Create". An exact name (case/spacing ignored) is still `NAME_TAKEN`.
+* **Merge into the platform:** a provider's record can be merged into the platform record at the same place (same parent): its
+  questions and topics move, same-named topics merge, and its name stays as a spelling visible and matched for that provider only
+  (alias rows keep the provider's `provider_id`). The provider's admins may remove such a spelling. Never the reverse; a provider
+  record under a different parent can not be merged into a platform record.
+* **Seed lists (2026-12-03, DRAFT, not yet loaded anywhere):** `inst_paper/seed_data/taxonomy/{physics,chemistry,mathematics,biology}.json`
+  - one list per subject for JEE Main, JEE Advanced, NEET UG and MHT-CET together (Physics 29 chapters / 156 topics, Chemistry 35 / 164,
+  Mathematics 33 / 109, Biology 38 / 156). Chapters and topics only: subtopics are intentionally empty (the format supports them).
+  **Drafted from general knowledge of the NTA / NMC / Maharashtra State Board syllabi, NOT checked against the official documents:
+  a subject-matter reviewer must go through every file before it is loaded.** Load with
+  `python -m inst_paper.seed_taxonomy --actor-staff-id <uuid>` (dry run) and `--execute` (writes only the platform list; idempotent;
+  reports provider records that duplicate a seeded name so their admins can merge them into the platform record; never creates subjects,
+  and the subject names Physics / Chemistry / Mathematics / Biology must exist - Biology is not in the local seed data).
+* **Numbered subjects:** the dev catalogue has Physics-I/II, Chemistry-I/II, Mathematics-I/II and Biology-I/II (SUB001-SUB008), each shared by
+  classes 10-12. Every seeded chapter carries `"part": 1|2`; the loader puts it into the matching numbered subject (one file feeds both).
+  **The part split is an ASSUMPTION to be confirmed**: Physics and Chemistry follow the NCERT Part 1 / Part 2 books of Class 11 and 12 (old and
+  rationalised editions merged); Mathematics: Part I = algebra, trigonometry, probability, statistics and logic, Part II = calculus and
+  coordinate / vector / 3-D geometry; Biology: Part I = Class 11 chapters, Part II = Class 12 chapters. Counts (chapters/topics):
+  Physics I 15/83, II 14/73; Chemistry I 17/86, II 18/78; Mathematics I 17/58, II 16/51; Biology I 22/90, II 16/66.
+* **Production reference data:** only subjects + the platform lists are carried to production (export / seed as JSON, new IDs); see
+  `docs/institute-portal/PRODUCTION_REFERENCE_DATA.md`. Seed files may carry per-record `aliases`; `python -m inst_paper.export_taxonomy` writes them.
+* Known limits: a platform chapter cannot be retired while ANY provider topic under it is active; merging platform records is
+  refused if it would need to merge a provider's child into a platform child. Seeding the JEE / NEET / MHT-CET lists is a separate step.
+
 ## 1. Goal
 
 When anyone types a Chapter, Topic or Subtopic name — in Bulk Upload, or while adding or classifying a question — the portal

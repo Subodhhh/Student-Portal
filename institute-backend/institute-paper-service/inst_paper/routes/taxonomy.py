@@ -38,6 +38,7 @@ class NodeIn(Strict):
     level: Level
     parent_id: UUID | None = None
     name: str = Field(max_length=300)          # trimmed and validated by the service (per-level limit)
+    allow_similar: bool = False                # confirm that a name close to an existing one (SIMILAR_NAME, 409) really is different
 
 
 class NodePatch(Strict):
@@ -142,12 +143,16 @@ def _readable(p: Principal, provider_id: UUID | None) -> bool:
     return p.can("question.read", provider_id=provider_id) or bank_access.readable_subjects(p, provider_id) is None
 
 
-def _outs(db: Session, nodes: list[QuestionTaxonomyNode]) -> list[NodeOut]:
+def _outs(db: Session, nodes: list[QuestionTaxonomyNode], viewer: UUID | None = None) -> list[NodeOut]:
+    """`viewer`: the provider looking at the list - besides the platform's aliases it sees its own spellings of platform records,
+    never another provider's."""
     aliases: dict[UUID, list] = {}
-    ids = [n.node_id for n in nodes]
-    if ids:
-        for a in db.scalars(select(QuestionTaxonomyAlias).where(QuestionTaxonomyAlias.node_id.in_(ids)).order_by(QuestionTaxonomyAlias.alias)):
-            aliases.setdefault(a.node_id, []).append(AliasOut.model_validate(a))
+    owner_of = {n.node_id: n.provider_id for n in nodes}
+    if owner_of:
+        for a in db.scalars(select(QuestionTaxonomyAlias).where(QuestionTaxonomyAlias.node_id.in_(list(owner_of)))
+                            .order_by(QuestionTaxonomyAlias.alias)):
+            if a.provider_id is None or a.provider_id in (viewer, owner_of[a.node_id]):
+                aliases.setdefault(a.node_id, []).append(AliasOut.model_validate(a))
     return [NodeOut.model_validate(n).model_copy(update={"aliases": aliases.get(n.node_id, [])}) for n in nodes]
 
 
@@ -169,11 +174,14 @@ def _commit_or_conflict(db: Session) -> None:
 
 @router.get("/question-taxonomy/nodes", response_model=list[NodeOut])
 def list_nodes(subject_id: UUID, provider_id: UUID | None = None, level: Level | None = None, parent_id: UUID | None = None,
-               include_retired: bool = False, p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+               include_retired: bool = False, include_platform: bool = False,
+               p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
     """A provider's records of one subject - or the platform list without provider_id - (optionally one level and/or the children
-    of one record), sorted by name. Merged records are left out (their names are aliases of the record they were merged into)."""
+    of one record), sorted by name. `include_platform` adds the platform's (read-only) records to a provider's own. Merged records are
+    left out (their names are aliases of the record they were merged into)."""
     _require_read(db, p, provider_id)
-    stmt = select(QuestionTaxonomyNode).where(taxonomy.owner(QuestionTaxonomyNode, provider_id), QuestionTaxonomyNode.subject_id == subject_id,
+    lists = taxonomy.scope if include_platform else taxonomy.owner
+    stmt = select(QuestionTaxonomyNode).where(lists(QuestionTaxonomyNode, provider_id), QuestionTaxonomyNode.subject_id == subject_id,
                                               QuestionTaxonomyNode.status != "MERGED")
     if level:
         stmt = stmt.where(QuestionTaxonomyNode.level == level)
@@ -181,7 +189,7 @@ def list_nodes(subject_id: UUID, provider_id: UUID | None = None, level: Level |
         stmt = stmt.where(QuestionTaxonomyNode.parent_id == parent_id)
     if not include_retired:
         stmt = stmt.where(QuestionTaxonomyNode.status == "ACTIVE")
-    return _outs(db, list(db.scalars(stmt.order_by(QuestionTaxonomyNode.level, QuestionTaxonomyNode.name).limit(2000))))
+    return _outs(db, list(db.scalars(stmt.order_by(QuestionTaxonomyNode.level, QuestionTaxonomyNode.name).limit(2000))), provider_id)
 
 
 @router.get("/question-taxonomy/match", response_model=MatchOut)
@@ -192,7 +200,7 @@ def match(subject_id: UUID, level: Level, value: str = Query(max_length=300), pa
     _require_read(db, p, provider_id)
     node, how = taxonomy.find(db, provider_id, subject_id, level, parent_id, value)
     suggested = [] if node else taxonomy.suggestions(db, provider_id, subject_id, level, parent_id, value)
-    outs = _outs(db, ([node] if node else []) + suggested)
+    outs = _outs(db, ([node] if node else []) + suggested, provider_id)
     return MatchOut(match=outs[0] if node else None, matched_by=how, suggestions=outs[1:] if node else outs)
 
 
@@ -204,7 +212,8 @@ def create_node(body: NodeIn, p: Principal = Depends(get_principal), db: Session
     _require_subject(db, body.provider_id, body.subject_id)
     try:
         node = taxonomy.create_node(db, provider_id=body.provider_id, subject_id=body.subject_id, level=body.level,
-                                    parent_id=body.parent_id, name=body.name, staff_id=p.staff_id, ip=_stored_ip(p))
+                                    parent_id=body.parent_id, name=body.name, staff_id=p.staff_id, ip=_stored_ip(p),
+                                    allow_similar=body.allow_similar)
     except TaxonomyError as exc:
         db.rollback()
         raise _raise(exc)
@@ -292,7 +301,7 @@ def suggest(subject_id: UUID, level: Level, value: str = Query(max_length=300), 
     _require_read(db, p, provider_id)
     result = taxonomy.suggest(db, provider_id, subject_id, level, parent_id, value)
     payload = taxonomy.suggestion_payload(result)
-    return SuggestOut(match=_outs(db, [result["match"]])[0] if result["match"] is not None else None, matched_by=result["how"],
+    return SuggestOut(match=_outs(db, [result["match"]], provider_id)[0] if result["match"] is not None else None, matched_by=result["how"],
                       preselect=payload["preselect"], suggestions=_with_parent_names(db, payload["suggestions"]),
                       elsewhere=_with_parent_names(db, payload["elsewhere"]),
                       in_use=taxonomy.in_use(db, provider_id, subject_id, level, parent_id))
@@ -304,12 +313,14 @@ class TreeNodeOut(NodeOut):
 
 
 @router.get("/question-taxonomy/tree", response_model=list[TreeNodeOut])
-def tree(subject_id: UUID, provider_id: UUID | None = None, include_retired: bool = False,
+def tree(subject_id: UUID, provider_id: UUID | None = None, include_retired: bool = False, include_platform: bool = False,
          p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
     """The whole Chapter -> Topic -> Subtopic tree of one subject (a provider's, or the platform list), each record with its aliases
-    and how many active questions are filed under it."""
+    and how many active questions are filed under it. `include_platform` merges the platform's (read-only) records into a provider's own
+    tree; the counts then still cover only that provider's questions."""
     _require_read(db, p, provider_id)
-    stmt = select(QuestionTaxonomyNode).where(taxonomy.owner(QuestionTaxonomyNode, provider_id), QuestionTaxonomyNode.subject_id == subject_id,
+    lists = taxonomy.scope if include_platform else taxonomy.owner
+    stmt = select(QuestionTaxonomyNode).where(lists(QuestionTaxonomyNode, provider_id), QuestionTaxonomyNode.subject_id == subject_id,
                                               QuestionTaxonomyNode.status != "MERGED")
     if not include_retired:
         stmt = stmt.where(QuestionTaxonomyNode.status == "ACTIVE")
@@ -317,9 +328,12 @@ def tree(subject_id: UUID, provider_id: UUID | None = None, include_retired: boo
     counts: dict = {}
     for level in ("CHAPTER", "TOPIC", "SUBTOPIC"):
         link = getattr(Question, taxonomy.LINK_COLUMN[level])
-        counts.update(dict(db.execute(select(link, func.count()).where(link.in_([n.node_id for n in nodes if n.level == level] or [None]),
-                                                                       Question.status == "ACTIVE").group_by(link)).all()))
-    outs = {o.node_id: TreeNodeOut(**o.model_dump(), questions=counts.get(o.node_id, 0)) for o in _outs(db, nodes)}
+        counted = select(link, func.count()).where(link.in_([n.node_id for n in nodes if n.level == level] or [None]),
+                                                   Question.status == "ACTIVE")
+        if provider_id:                                      # a provider never sees how many questions OTHER providers filed there
+            counted = counted.where(Question.provider_id == provider_id)
+        counts.update(dict(db.execute(counted.group_by(link)).all()))
+    outs = {o.node_id: TreeNodeOut(**o.model_dump(), questions=counts.get(o.node_id, 0)) for o in _outs(db, nodes, provider_id)}
     roots = []
     for n in nodes:
         parent = outs.get(n.parent_id) if n.parent_id else None
@@ -337,7 +351,8 @@ class MergeIn(Strict):
 def merge(node_id: UUID, body: MergeIn, p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
     """Fold a duplicate into the real record: its questions and children move there and its name becomes an alias of it."""
     node = _node(db, p, node_id, "taxonomy.manage")
-    into = _node(db, p, body.into_id, "taxonomy.manage")
+    # a provider's record may be folded into a PLATFORM record it can only read; anything else needs manage rights on both
+    into = _node(db, p, body.into_id, "question.read" if node.provider_id is not None else "taxonomy.manage")
     try:
         moved = taxonomy.merge(db, node, into, p.staff_id, _stored_ip(p))
     except TaxonomyError as exc:
@@ -345,20 +360,24 @@ def merge(node_id: UUID, body: MergeIn, p: Principal = Depends(get_principal), d
         raise _raise(exc)
     _commit_or_conflict(db)
     _audit(db, p, "taxonomy.merge", node, into_id=str(into.node_id), into_name=into.name, **moved)
-    return _outs(db, [into])[0]
+    return _outs(db, [into], node.provider_id)[0]
 
 
 @router.delete("/question-taxonomy/aliases/{alias_id}", response_model=NodeOut)
 def remove_alias(alias_id: UUID, p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
     alias = db.get(QuestionTaxonomyAlias, alias_id)
-    node = _node(db, p, alias.node_id, "taxonomy.manage") if alias else None
-    if alias is None or node is None:
+    node = db.get(QuestionTaxonomyNode, alias.node_id) if alias else None
+    # an alias belongs to the list named on it: a provider's own spelling of a platform record is removed by that provider's admins
+    if alias is None or node is None or not may_manage(p, alias.provider_id):
+        if node is not None:
+            audit.record(db, "authz.denied", "DENIED", actor=p.staff_id, ip=p.ip, provider_id=alias.provider_id,
+                         details={"permission": "taxonomy.manage", "alias_id": str(alias_id)})
         raise api_error(404, "NOT_FOUND", "Alias not found.")
-    text = alias.alias
+    text, viewer = alias.alias, alias.provider_id
     taxonomy.remove_alias(db, alias)
     db.commit()
     _audit(db, p, "taxonomy.alias_removed", node, alias=text)
-    return _outs(db, [node])[0]
+    return _outs(db, [node], viewer)[0]
 
 
 # ------------------------------------------------------------------ alias requests
@@ -488,8 +507,8 @@ class ResolveIn(Strict):
 def resolve_unlinked(body: ResolveIn, p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
     """Link every question that uses this spelling (at this place) to the chosen record, and optionally remember the spelling."""
     _require_manage(db, p, body.provider_id)
-    node = _node(db, p, body.node_id, "taxonomy.manage")
-    if (node.provider_id, node.subject_id, node.level, node.parent_id) != (body.provider_id, body.subject_id, body.level, body.parent_id) \
+    node = _node(db, p, body.node_id, "taxonomy.manage" if body.provider_id is None else "question.read")      # a platform record is read-only here
+    if node.provider_id not in {body.provider_id, None} or (node.subject_id, node.level, node.parent_id) != (body.subject_id, body.level, body.parent_id) \
             or node.status != "ACTIVE":
         raise api_error(422, "INVALID_NODE", "Choose an active record of this subject at the same place in the hierarchy.")
     try:
@@ -498,7 +517,10 @@ def resolve_unlinked(body: ResolveIn, p: Principal = Depends(get_principal), db:
         if body.remember and taxonomy._key_or_none(body.value) != node.name_key:
             try:
                 with db.begin_nested():
-                    taxonomy.add_alias(db, node, body.value, p.staff_id, _stored_ip(p))
+                    if may_manage(p, node.provider_id):
+                        taxonomy.add_alias(db, node, body.value, p.staff_id, _stored_ip(p))
+                    else:                                    # a platform record: only platform administrators approve its spellings
+                        taxonomy.request_alias(db, node, body.value, p.staff_id, "UNLINKED")
                 remembered = True
             except TaxonomyError:
                 remembered = False                       # already an alias here: nothing to remember

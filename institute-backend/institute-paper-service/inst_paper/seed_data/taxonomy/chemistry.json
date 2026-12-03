@@ -1,0 +1,871 @@
+{
+ "subject": "Chemistry",
+ "chapters": [
+  {
+   "name": "Some Basic Concepts of Chemistry",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Matter, laws of chemical combination and Dalton's atomic theory",
+     "subtopics": []
+    },
+    {
+     "name": "Atomic and molecular masses, mole concept and molar mass",
+     "subtopics": []
+    },
+    {
+     "name": "Percentage composition, empirical and molecular formula",
+     "subtopics": []
+    },
+    {
+     "name": "Stoichiometry and limiting reagent",
+     "subtopics": []
+    },
+    {
+     "name": "Concentration of solutions: molarity, molality and mole fraction",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Atomic Structure",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Discovery of subatomic particles and atomic models",
+     "subtopics": []
+    },
+    {
+     "name": "Bohr's model and hydrogen spectrum",
+     "subtopics": []
+    },
+    {
+     "name": "Dual nature of matter and Heisenberg uncertainty principle",
+     "subtopics": []
+    },
+    {
+     "name": "Quantum mechanical model: orbitals and quantum numbers",
+     "subtopics": []
+    },
+    {
+     "name": "Electronic configuration: Aufbau, Pauli and Hund's rules",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Chemical Bonding and Molecular Structure",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Ionic bond and lattice energy",
+     "subtopics": []
+    },
+    {
+     "name": "Covalent bond, Lewis structures and formal charge",
+     "subtopics": []
+    },
+    {
+     "name": "VSEPR theory and molecular shapes",
+     "subtopics": []
+    },
+    {
+     "name": "Valence bond theory and hybridisation",
+     "subtopics": []
+    },
+    {
+     "name": "Molecular orbital theory",
+     "subtopics": []
+    },
+    {
+     "name": "Hydrogen bonding and intermolecular forces",
+     "subtopics": []
+    },
+    {
+     "name": "Dipole moment and polarity",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "States of Matter",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Gas laws and ideal gas equation",
+     "subtopics": []
+    },
+    {
+     "name": "Kinetic molecular theory of gases",
+     "subtopics": []
+    },
+    {
+     "name": "Real gases and van der Waals equation",
+     "subtopics": []
+    },
+    {
+     "name": "Liquefaction of gases and critical temperature",
+     "subtopics": []
+    },
+    {
+     "name": "Liquid state: vapour pressure, surface tension and viscosity",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Chemical Thermodynamics",
+   "part": 1,
+   "topics": [
+    {
+     "name": "System, surroundings and state functions",
+     "subtopics": []
+    },
+    {
+     "name": "First law: internal energy, enthalpy and heat capacity",
+     "subtopics": []
+    },
+    {
+     "name": "Enthalpy changes and Hess's law",
+     "subtopics": []
+    },
+    {
+     "name": "Spontaneity, entropy and Gibbs energy",
+     "subtopics": []
+    },
+    {
+     "name": "Gibbs energy and equilibrium constant",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Chemical Equilibrium",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Law of mass action and equilibrium constant",
+     "subtopics": []
+    },
+    {
+     "name": "Le Chatelier's principle",
+     "subtopics": []
+    },
+    {
+     "name": "Factors affecting equilibrium",
+     "subtopics": []
+    },
+    {
+     "name": "Equilibrium in gaseous and heterogeneous systems",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Ionic Equilibrium",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Acids and bases: Arrhenius, Bronsted-Lowry and Lewis concepts",
+     "subtopics": []
+    },
+    {
+     "name": "Ionisation of weak acids and bases",
+     "subtopics": []
+    },
+    {
+     "name": "pH scale and pH of solutions",
+     "subtopics": []
+    },
+    {
+     "name": "Buffer solutions",
+     "subtopics": []
+    },
+    {
+     "name": "Hydrolysis of salts",
+     "subtopics": []
+    },
+    {
+     "name": "Solubility product and common ion effect",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Redox Reactions",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Oxidation number and oxidation-reduction concepts",
+     "subtopics": []
+    },
+    {
+     "name": "Balancing redox reactions",
+     "subtopics": []
+    },
+    {
+     "name": "Types of redox reactions",
+     "subtopics": []
+    },
+    {
+     "name": "Redox titrations",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Solutions",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Types of solutions and expressing concentration",
+     "subtopics": []
+    },
+    {
+     "name": "Solubility of gases and Henry's law",
+     "subtopics": []
+    },
+    {
+     "name": "Raoult's law and vapour pressure of solutions",
+     "subtopics": []
+    },
+    {
+     "name": "Ideal and non-ideal solutions",
+     "subtopics": []
+    },
+    {
+     "name": "Colligative properties",
+     "subtopics": []
+    },
+    {
+     "name": "Abnormal molar masses and van't Hoff factor",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Electrochemistry",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Electrochemical cells and electrode potentials",
+     "subtopics": []
+    },
+    {
+     "name": "Nernst equation",
+     "subtopics": []
+    },
+    {
+     "name": "Conductance and Kohlrausch's law",
+     "subtopics": []
+    },
+    {
+     "name": "Electrolysis and Faraday's laws",
+     "subtopics": []
+    },
+    {
+     "name": "Batteries and fuel cells",
+     "subtopics": []
+    },
+    {
+     "name": "Corrosion",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Chemical Kinetics",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Rate of reaction and rate law",
+     "subtopics": []
+    },
+    {
+     "name": "Order and molecularity of reactions",
+     "subtopics": []
+    },
+    {
+     "name": "Integrated rate equations and half-life",
+     "subtopics": []
+    },
+    {
+     "name": "Arrhenius equation and activation energy",
+     "subtopics": []
+    },
+    {
+     "name": "Collision theory",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Surface Chemistry",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Adsorption: physisorption and chemisorption",
+     "subtopics": []
+    },
+    {
+     "name": "Catalysis: homogeneous, heterogeneous and enzyme catalysis",
+     "subtopics": []
+    },
+    {
+     "name": "Colloids: preparation, properties and classification",
+     "subtopics": []
+    },
+    {
+     "name": "Emulsions",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Solid State",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Classification of solids and crystal lattices",
+     "subtopics": []
+    },
+    {
+     "name": "Unit cells and packing efficiency",
+     "subtopics": []
+    },
+    {
+     "name": "Voids and density calculations",
+     "subtopics": []
+    },
+    {
+     "name": "Imperfections in solids",
+     "subtopics": []
+    },
+    {
+     "name": "Electrical and magnetic properties of solids",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Classification of Elements and Periodicity in Properties",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Modern periodic law and the periodic table",
+     "subtopics": []
+    },
+    {
+     "name": "Periodic trends: atomic radius, ionisation enthalpy, electron gain enthalpy and electronegativity",
+     "subtopics": []
+    },
+    {
+     "name": "Valence and oxidation states",
+     "subtopics": []
+    },
+    {
+     "name": "Anomalous properties of the second period elements",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Hydrogen",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Position of hydrogen in the periodic table and isotopes",
+     "subtopics": []
+    },
+    {
+     "name": "Preparation and properties of dihydrogen",
+     "subtopics": []
+    },
+    {
+     "name": "Hydrides",
+     "subtopics": []
+    },
+    {
+     "name": "Water and hydrogen peroxide",
+     "subtopics": []
+    },
+    {
+     "name": "Heavy water",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "The s-Block Elements",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Alkali metals: general characteristics and trends",
+     "subtopics": []
+    },
+    {
+     "name": "Alkaline earth metals: general characteristics and trends",
+     "subtopics": []
+    },
+    {
+     "name": "Important compounds of sodium and calcium",
+     "subtopics": []
+    },
+    {
+     "name": "Anomalous behaviour of lithium and beryllium",
+     "subtopics": []
+    },
+    {
+     "name": "Biological importance of sodium, potassium, magnesium and calcium",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "The p-Block Elements: Group 13 and 14",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Boron family: general trends and anomalous behaviour of boron",
+     "subtopics": []
+    },
+    {
+     "name": "Compounds of boron: borax, boric acid and boranes",
+     "subtopics": []
+    },
+    {
+     "name": "Carbon family: general trends and allotropes of carbon",
+     "subtopics": []
+    },
+    {
+     "name": "Compounds of carbon and silicon",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "The p-Block Elements: Group 15 to 18",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Nitrogen family: nitrogen, ammonia and oxides and oxoacids of nitrogen",
+     "subtopics": []
+    },
+    {
+     "name": "Phosphorus and its compounds",
+     "subtopics": []
+    },
+    {
+     "name": "Oxygen family: oxygen, ozone, sulphur dioxide and sulphuric acid",
+     "subtopics": []
+    },
+    {
+     "name": "Halogens: chlorine, hydrogen chloride and interhalogen compounds",
+     "subtopics": []
+    },
+    {
+     "name": "Noble gases and their compounds",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "The d- and f-Block Elements",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Electronic configuration and general properties of transition elements",
+     "subtopics": []
+    },
+    {
+     "name": "Oxidation states, magnetic properties and colour",
+     "subtopics": []
+    },
+    {
+     "name": "Catalytic properties and formation of alloys",
+     "subtopics": []
+    },
+    {
+     "name": "Potassium dichromate and potassium permanganate",
+     "subtopics": []
+    },
+    {
+     "name": "Lanthanoids and actinoids",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Coordination Compounds",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Werner's theory and terminology",
+     "subtopics": []
+    },
+    {
+     "name": "Nomenclature of coordination compounds",
+     "subtopics": []
+    },
+    {
+     "name": "Isomerism in coordination compounds",
+     "subtopics": []
+    },
+    {
+     "name": "Bonding: valence bond theory and crystal field theory",
+     "subtopics": []
+    },
+    {
+     "name": "Stability and importance of coordination compounds",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "General Principles and Processes of Isolation of Elements",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Occurrence of metals and concentration of ores",
+     "subtopics": []
+    },
+    {
+     "name": "Extraction of crude metal and thermodynamic principles",
+     "subtopics": []
+    },
+    {
+     "name": "Refining of metals",
+     "subtopics": []
+    },
+    {
+     "name": "Extraction of aluminium, copper, zinc and iron",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Environmental Chemistry",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Environmental pollution: air, water and soil",
+     "subtopics": []
+    },
+    {
+     "name": "Atmospheric pollution and ozone depletion",
+     "subtopics": []
+    },
+    {
+     "name": "Greenhouse effect and global warming",
+     "subtopics": []
+    },
+    {
+     "name": "Green chemistry",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Qualitative Analysis",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Detection of cations and anions",
+     "subtopics": []
+    },
+    {
+     "name": "Tests for gases and flame tests",
+     "subtopics": []
+    },
+    {
+     "name": "Systematic salt analysis",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Basic Principles of Organic Chemistry",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Classification and IUPAC nomenclature of organic compounds",
+     "subtopics": []
+    },
+    {
+     "name": "Electronic effects: inductive, resonance and hyperconjugation",
+     "subtopics": []
+    },
+    {
+     "name": "Reactive intermediates: carbocations, carbanions and free radicals",
+     "subtopics": []
+    },
+    {
+     "name": "Types of organic reactions and reaction mechanisms",
+     "subtopics": []
+    },
+    {
+     "name": "Purification and characterisation of organic compounds",
+     "subtopics": []
+    },
+    {
+     "name": "Qualitative and quantitative analysis of organic compounds",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Isomerism",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Structural isomerism",
+     "subtopics": []
+    },
+    {
+     "name": "Geometrical isomerism",
+     "subtopics": []
+    },
+    {
+     "name": "Optical isomerism and chirality",
+     "subtopics": []
+    },
+    {
+     "name": "Conformations of alkanes and cycloalkanes",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Hydrocarbons",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Alkanes: preparation, properties and reactions",
+     "subtopics": []
+    },
+    {
+     "name": "Alkenes: preparation, properties and electrophilic addition",
+     "subtopics": []
+    },
+    {
+     "name": "Alkynes: preparation, properties and acidity",
+     "subtopics": []
+    },
+    {
+     "name": "Aromatic hydrocarbons: benzene and electrophilic substitution",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Haloalkanes and Haloarenes",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Nomenclature, preparation and properties",
+     "subtopics": []
+    },
+    {
+     "name": "Nucleophilic substitution reactions: SN1 and SN2",
+     "subtopics": []
+    },
+    {
+     "name": "Elimination reactions",
+     "subtopics": []
+    },
+    {
+     "name": "Reactions of haloarenes",
+     "subtopics": []
+    },
+    {
+     "name": "Polyhalogen compounds",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Alcohols, Phenols and Ethers",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Preparation and properties of alcohols",
+     "subtopics": []
+    },
+    {
+     "name": "Preparation and properties of phenols",
+     "subtopics": []
+    },
+    {
+     "name": "Preparation and properties of ethers",
+     "subtopics": []
+    },
+    {
+     "name": "Identification of alcohols and phenols",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Aldehydes, Ketones and Carboxylic Acids",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Preparation of aldehydes and ketones",
+     "subtopics": []
+    },
+    {
+     "name": "Nucleophilic addition and other reactions of carbonyl compounds",
+     "subtopics": []
+    },
+    {
+     "name": "Aldol condensation and Cannizzaro reaction",
+     "subtopics": []
+    },
+    {
+     "name": "Preparation and properties of carboxylic acids",
+     "subtopics": []
+    },
+    {
+     "name": "Acidity of carboxylic acids and their derivatives",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Amines",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Nomenclature, classification and preparation",
+     "subtopics": []
+    },
+    {
+     "name": "Properties and basicity of amines",
+     "subtopics": []
+    },
+    {
+     "name": "Diazonium salts and their reactions",
+     "subtopics": []
+    },
+    {
+     "name": "Distinction between primary, secondary and tertiary amines",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Organic Compounds Containing Nitrogen",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Nitro compounds and cyanides",
+     "subtopics": []
+    },
+    {
+     "name": "Isocyanides",
+     "subtopics": []
+    },
+    {
+     "name": "Name reactions: Hofmann bromamide, Gabriel phthalimide and Sandmeyer",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Biomolecules",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Carbohydrates",
+     "subtopics": []
+    },
+    {
+     "name": "Proteins and amino acids",
+     "subtopics": []
+    },
+    {
+     "name": "Enzymes",
+     "subtopics": []
+    },
+    {
+     "name": "Vitamins",
+     "subtopics": []
+    },
+    {
+     "name": "Nucleic acids",
+     "subtopics": []
+    },
+    {
+     "name": "Hormones",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Polymers",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Classification and types of polymerisation",
+     "subtopics": []
+    },
+    {
+     "name": "Addition and condensation polymers",
+     "subtopics": []
+    },
+    {
+     "name": "Copolymers and rubber",
+     "subtopics": []
+    },
+    {
+     "name": "Biodegradable polymers and polymers of commercial importance",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Chemistry in Everyday Life",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Drugs and their classification",
+     "subtopics": []
+    },
+    {
+     "name": "Drug-target interaction",
+     "subtopics": []
+    },
+    {
+     "name": "Chemicals in food",
+     "subtopics": []
+    },
+    {
+     "name": "Cleansing agents",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Principles of Practical Chemistry",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Volumetric analysis and titrations",
+     "subtopics": []
+    },
+    {
+     "name": "Preparation of inorganic compounds and organic compounds",
+     "subtopics": []
+    },
+    {
+     "name": "Chemical kinetics, thermochemistry and electrochemistry experiments",
+     "subtopics": []
+    },
+    {
+     "name": "Chromatography",
+     "subtopics": []
+    }
+   ]
+  }
+ ]
+}

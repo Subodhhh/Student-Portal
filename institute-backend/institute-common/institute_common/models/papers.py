@@ -120,8 +120,14 @@ class QuestionTaxonomyNode(Base):
               postgresql_where=text("parent_id IS NULL"), sqlite_where=text("parent_id IS NULL")),
         Index("uq_question_taxonomy_platform_chapter_name", "subject_id", "name_key", unique=True,
               postgresql_where=text("parent_id IS NULL AND provider_id IS NULL"), sqlite_where=text("parent_id IS NULL AND provider_id IS NULL")),
-        Index("uq_question_taxonomy_child_name", "parent_id", "name_key", unique=True,
-              postgresql_where=text("parent_id IS NOT NULL"), sqlite_where=text("parent_id IS NOT NULL")),
+        # a provider's topics may hang under a PLATFORM chapter, so a topic name is unique per parent AND per list (two providers may
+        # both add "Dynamics" under the same platform chapter without seeing each other)
+        Index("uq_question_taxonomy_child_name", "parent_id", "provider_id", "name_key", unique=True,
+              postgresql_where=text("parent_id IS NOT NULL AND provider_id IS NOT NULL"),
+              sqlite_where=text("parent_id IS NOT NULL AND provider_id IS NOT NULL")),
+        Index("uq_question_taxonomy_platform_child_name", "parent_id", "name_key", unique=True,
+              postgresql_where=text("parent_id IS NOT NULL AND provider_id IS NULL"),
+              sqlite_where=text("parent_id IS NOT NULL AND provider_id IS NULL")),
         Index("ix_question_taxonomy_nodes_scope", "provider_id", "subject_id", "level"),
     )
 
@@ -152,8 +158,12 @@ class QuestionTaxonomyAlias(Base):
               postgresql_where=text("parent_id IS NULL"), sqlite_where=text("parent_id IS NULL")),
         Index("uq_question_taxonomy_platform_chapter_alias", "subject_id", "alias_key", unique=True,
               postgresql_where=text("parent_id IS NULL AND provider_id IS NULL"), sqlite_where=text("parent_id IS NULL AND provider_id IS NULL")),
-        Index("uq_question_taxonomy_child_alias", "parent_id", "alias_key", unique=True,
-              postgresql_where=text("parent_id IS NOT NULL"), sqlite_where=text("parent_id IS NOT NULL")),
+        Index("uq_question_taxonomy_child_alias", "parent_id", "provider_id", "alias_key", unique=True,
+              postgresql_where=text("parent_id IS NOT NULL AND provider_id IS NOT NULL"),
+              sqlite_where=text("parent_id IS NOT NULL AND provider_id IS NOT NULL")),
+        Index("uq_question_taxonomy_platform_child_alias", "parent_id", "alias_key", unique=True,
+              postgresql_where=text("parent_id IS NOT NULL AND provider_id IS NULL"),
+              sqlite_where=text("parent_id IS NOT NULL AND provider_id IS NULL")),
     )
 
     alias_id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)

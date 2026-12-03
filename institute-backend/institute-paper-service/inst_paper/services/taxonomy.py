@@ -17,7 +17,7 @@ The functions raise TaxonomyError for anything the caller must correct; routes t
 """
 from uuid import UUID
 
-from sqlalchemy import func, null, select, update
+from sqlalchemy import func, null, or_, select, update
 from sqlalchemy.orm import Session
 
 from institute_common.core.taxonomy import LEVEL_MAX, TAXONOMY_LEVELS, clean_label, label_key
@@ -58,11 +58,17 @@ def owner(model, provider_id: UUID | None):
     return model.provider_id == provider_id if provider_id else model.provider_id.is_(None)
 
 
+def scope(model, provider_id: UUID | None):
+    """What a list can see: a provider's own records AND the platform's (read-only to it); the platform list sees only its own.
+    Another provider's records never match, even under a shared platform parent."""
+    return or_(model.provider_id == provider_id, model.provider_id.is_(None)) if provider_id else model.provider_id.is_(None)
+
+
 def _place(stmt, model, provider_id: UUID | None, subject_id: UUID, parent_id: UUID | None):
-    """Restrict a query on nodes or aliases to one place in the tree (same rule as the unique indexes)."""
+    """Restrict a query on nodes or aliases to one place in the tree, as seen by one list (platform + own for a provider)."""
     if parent_id is None:
-        return stmt.where(owner(model, provider_id), model.subject_id == subject_id, model.parent_id.is_(None))
-    return stmt.where(model.parent_id == parent_id)
+        return stmt.where(scope(model, provider_id), model.subject_id == subject_id, model.parent_id.is_(None))
+    return stmt.where(model.parent_id == parent_id, scope(model, provider_id))
 
 
 # ------------------------------------------------------------------ matching (no writes)
@@ -82,26 +88,29 @@ def find(db: Session, provider_id: UUID, subject_id: UUID, level: str, parent_id
     key = _key_or_none(value)
     if key is None:
         return None, None
+    platform_first = QuestionTaxonomyNode.provider_id.is_(None).desc()           # the same name in both lists: the platform's wins
     by_name = db.scalar(_place(select(QuestionTaxonomyNode), QuestionTaxonomyNode, provider_id, subject_id, parent_id)
                         .where(QuestionTaxonomyNode.level == level, QuestionTaxonomyNode.name_key == key,
-                               QuestionTaxonomyNode.status == "ACTIVE"))
+                               QuestionTaxonomyNode.status == "ACTIVE").order_by(platform_first).limit(1))
     if by_name:
         return by_name, "NAME"
     by_alias = db.scalar(_place(select(QuestionTaxonomyNode).join(QuestionTaxonomyAlias, QuestionTaxonomyAlias.node_id == QuestionTaxonomyNode.node_id),
                                 QuestionTaxonomyAlias, provider_id, subject_id, parent_id)
                          .where(QuestionTaxonomyNode.level == level, QuestionTaxonomyAlias.alias_key == key,
-                                QuestionTaxonomyNode.status == "ACTIVE"))
+                                QuestionTaxonomyNode.status == "ACTIVE").order_by(platform_first).limit(1))
     if by_alias:
         return by_alias, "ALIAS"
     return None, None
 
 
-def _names_at(db: Session, nodes: list[QuestionTaxonomyNode]) -> list[tuple[QuestionTaxonomyNode, str]]:
-    """(record, name) for every name and approved alias of `nodes` - what a typed value is compared with."""
+def _names_at(db: Session, nodes: list[QuestionTaxonomyNode], provider_id: UUID | None = None) -> list[tuple[QuestionTaxonomyNode, str]]:
+    """(record, name) for every name and approved alias of `nodes` that one list may see - what a typed value is compared with (a
+    provider's own spelling of a platform record is invisible to other providers)."""
     names = [(n, n.name) for n in nodes]
     by_id = {n.node_id: n for n in nodes}
     if by_id:
-        for alias in db.scalars(select(QuestionTaxonomyAlias).where(QuestionTaxonomyAlias.node_id.in_(list(by_id)))):
+        for alias in db.scalars(select(QuestionTaxonomyAlias).where(QuestionTaxonomyAlias.node_id.in_(list(by_id)),
+                                                                    scope(QuestionTaxonomyAlias, provider_id))):
             names.append((by_id[alias.node_id], alias.alias))
     return names
 
@@ -117,13 +126,13 @@ def suggest(db: Session, provider_id: UUID | None, subject_id: UUID, level: str,
         return out
     here = db.scalars(_place(select(QuestionTaxonomyNode), QuestionTaxonomyNode, provider_id, subject_id, parent_id)
                       .where(QuestionTaxonomyNode.level == level, QuestionTaxonomyNode.status == "ACTIVE")).all()
-    ranked = taxonomy_match.rank(value, _names_at(db, list(here)))
+    ranked = taxonomy_match.rank(value, _names_at(db, list(here), provider_id))
     out["candidates"], out["preselect"] = ranked, taxonomy_match.preselect(ranked)
     if level != "CHAPTER":
         others = db.scalars(select(QuestionTaxonomyNode).where(
-            owner(QuestionTaxonomyNode, provider_id), QuestionTaxonomyNode.subject_id == subject_id, QuestionTaxonomyNode.level == level,
+            scope(QuestionTaxonomyNode, provider_id), QuestionTaxonomyNode.subject_id == subject_id, QuestionTaxonomyNode.level == level,
             QuestionTaxonomyNode.status == "ACTIVE", QuestionTaxonomyNode.parent_id != parent_id if parent_id else True)).all()
-        out["elsewhere"] = [r for r in taxonomy_match.rank(value, _names_at(db, list(others))) if r[1] >= taxonomy_match.STRONG]
+        out["elsewhere"] = [r for r in taxonomy_match.rank(value, _names_at(db, list(others), provider_id)) if r[1] >= taxonomy_match.STRONG]
     return out
 
 
@@ -144,7 +153,8 @@ def _parent(db: Session, provider_id: UUID, subject_id: UUID, level: str, parent
         return None
     parent = db.get(QuestionTaxonomyNode, parent_id) if parent_id else None
     # the same answer for "missing" and "another provider's": never reveal other providers' records
-    if parent is None or parent.provider_id != provider_id or parent.subject_id != subject_id or parent.level != wanted:
+    # a provider's topic may hang under a PLATFORM chapter (its own or a platform one); the platform list never uses a provider's record
+    if parent is None or parent.provider_id not in {provider_id, None} or parent.subject_id != subject_id or parent.level != wanted:
         raise TaxonomyError(422, "INVALID_PARENT", f"A {level.lower()} needs a {wanted.lower()} of the same subject as its parent.")
     if parent.status != "ACTIVE":
         raise TaxonomyError(422, "INVALID_PARENT", f"The {wanted.lower()} is retired.")
@@ -164,14 +174,26 @@ def _refuse_taken(db: Session, provider_id: UUID, subject_id: UUID, level: str, 
         raise TaxonomyError(409, "NAME_TAKEN", f"“{alias.alias}” is already an alias of another record here.")
 
 
+def similar(db: Session, provider_id: UUID | None, subject_id: UUID, level: str, parent_id: UUID | None,
+            name: str) -> list[QuestionTaxonomyNode]:
+    """Active records (this list's or the platform's) that a NEW name nearly duplicates - a typo, another spelling - best first."""
+    return [r[0] for r in suggest(db, provider_id, subject_id, level, parent_id, name)["candidates"] if r[1] >= taxonomy_match.STRONG]
+
+
 def create_node(db: Session, *, provider_id: UUID | None, subject_id: UUID, level: str, parent_id: UUID | None, name: str,
-                staff_id: UUID, ip: str | None) -> QuestionTaxonomyNode:
-    """Create one record (flushed, not committed). TaxonomyError for an invalid name or parent, or a name already used here."""
+                staff_id: UUID, ip: str | None, allow_similar: bool = True) -> QuestionTaxonomyNode:
+    """Create one record (flushed, not committed). TaxonomyError for an invalid name or parent, or a name already used here -
+    and, unless `allow_similar`, for a name that nearly duplicates an existing one (SIMILAR_NAME: the caller confirms it is different)."""
     if level not in TAXONOMY_LEVELS:
         raise TaxonomyError(422, "INVALID_LEVEL", "Level must be CHAPTER, TOPIC or SUBTOPIC.")
     _parent(db, provider_id, subject_id, level, parent_id)
     name, key = clean_name(level, name)
     _refuse_taken(db, provider_id, subject_id, level, parent_id, key)
+    near = [] if allow_similar else similar(db, provider_id, subject_id, level, parent_id, name)
+    if near:
+        where = "the platform list" if near[0].provider_id is None and provider_id else "this list"
+        raise TaxonomyError(409, "SIMILAR_NAME", f"“{name}” looks like “{near[0].name}” ({where}). Use that one, or confirm that this "
+                                                 f"is a different {level.lower()}.")
     node = QuestionTaxonomyNode(provider_id=provider_id, subject_id=subject_id, parent_id=parent_id, level=level, name=name,
                                 name_key=key, created_by=staff_id, created_ip=ip)
     db.add(node)
@@ -179,15 +201,19 @@ def create_node(db: Session, *, provider_id: UUID | None, subject_id: UUID, leve
     return node
 
 
-def add_alias(db: Session, node: QuestionTaxonomyNode, alias: str, staff_id: UUID, ip: str | None) -> QuestionTaxonomyAlias:
-    """Approve another spelling for `node` (flushed, not committed). Refused when it is the record's own name or already used."""
+def add_alias(db: Session, node: QuestionTaxonomyNode, alias: str, staff_id: UUID, ip: str | None,
+              for_provider: UUID | None = None) -> QuestionTaxonomyAlias:
+    """Approve another spelling for `node` (flushed, not committed). Refused when it is the record's own name or already used.
+    `for_provider`: the spelling belongs to that provider's list only (a provider record merged into a platform record keeps its
+    name that way); it is recognised for that provider and never shown to or matched for another."""
     if node.status != "ACTIVE":
         raise TaxonomyError(409, "RECORD_RETIRED", "Aliases can only be added to an active record.")
     text, key = clean_name(node.level, alias)
     if key == node.name_key:
         raise TaxonomyError(409, "NAME_TAKEN", "That is already the record's own name.")
-    _refuse_taken(db, node.provider_id, node.subject_id, node.level, node.parent_id, key)
-    row = QuestionTaxonomyAlias(node_id=node.node_id, provider_id=node.provider_id, subject_id=node.subject_id, parent_id=node.parent_id,
+    owner_id = for_provider or node.provider_id
+    _refuse_taken(db, owner_id, node.subject_id, node.level, node.parent_id, key)
+    row = QuestionTaxonomyAlias(node_id=node.node_id, provider_id=owner_id, subject_id=node.subject_id, parent_id=node.parent_id,
                                 alias=text, alias_key=key, approved_by=staff_id, approved_ip=ip)
     db.add(row)
     db.flush()
@@ -318,7 +344,7 @@ def decide_request(db: Session, req: QuestionTaxonomyAliasRequest, approve: bool
         node = db.get(QuestionTaxonomyNode, req.node_id)
         while node is not None and node.status == "MERGED":
             node = db.get(QuestionTaxonomyNode, node.merged_into_id)
-        alias = add_alias(db, node, req.alias, staff_id, ip)
+        alias = add_alias(db, node, req.alias, staff_id, ip, for_provider=req.provider_id)    # a merged provider request stays that provider's
     req.status, req.decided_by, req.decided_at = ("APPROVED" if approve else "REJECTED"), staff_id, utcnow()
     req.decision_reason = (reason or "").strip()[:500] or None
     db.flush()
@@ -327,14 +353,17 @@ def decide_request(db: Session, req: QuestionTaxonomyAliasRequest, approve: bool
 
 def merge(db: Session, node: QuestionTaxonomyNode, into: QuestionTaxonomyNode, staff_id: UUID, ip: str | None,
           _child: bool = False) -> dict:
-    """Fold the duplicate `node` into `into` (same list, subject, level and parent): its questions are relinked and relabelled,
+    """Fold the duplicate `node` into `into` (same subject, level and parent; the same list, or a provider's record into the PLATFORM's):
+    its questions are relinked and relabelled,
     its topics/subtopics move under `into` (a child with the same name is merged in turn), its aliases and pending requests move,
     its own name becomes an alias of `into`, and it is marked MERGED (never deleted). Returns what changed."""
     if node.node_id == into.node_id:
         raise TaxonomyError(422, "SAME_RECORD", "Choose another record to merge into.")
     same_parent = _child or node.parent_id == into.parent_id          # a child is merged into the same-named child of its new parent
-    if not same_parent or (node.provider_id, node.subject_id, node.level) != (into.provider_id, into.subject_id, into.level):
-        raise TaxonomyError(422, "NOT_SAME_PLACE", "Only records of the same subject, level and parent can be merged.")
+    to_platform = node.provider_id is not None and into.provider_id is None          # never the other way round
+    if not same_parent or (node.subject_id, node.level) != (into.subject_id, into.level) or not (to_platform or node.provider_id == into.provider_id):
+        raise TaxonomyError(422, "NOT_SAME_PLACE", "Only records of the same subject, level and parent can be merged (a provider's record "
+                                                   "may also be merged into the platform's).")
     if node.status != "ACTIVE" or into.status != "ACTIVE":
         raise TaxonomyError(409, "RECORD_RETIRED", "Both records must be active.")
     moved = {"questions": 0, "children": 0, "aliases": 0}
@@ -344,7 +373,9 @@ def merge(db: Session, node: QuestionTaxonomyNode, into: QuestionTaxonomyNode, s
     for child in db.scalars(select(QuestionTaxonomyNode).where(QuestionTaxonomyNode.parent_id == node.node_id,
                                                                QuestionTaxonomyNode.status == "ACTIVE")).all():
         same = db.scalar(select(QuestionTaxonomyNode).where(QuestionTaxonomyNode.parent_id == into.node_id,
-                                                            QuestionTaxonomyNode.name_key == child.name_key))
+                                                            scope(QuestionTaxonomyNode, child.provider_id),       # its own list's or the platform's, never another provider's
+                                                            QuestionTaxonomyNode.name_key == child.name_key)
+                         .order_by(QuestionTaxonomyNode.provider_id.is_(None).desc()).limit(1))
         if same is not None and same.status == "ACTIVE":
             merge(db, child, same, staff_id, ip, _child=True)
         else:
@@ -359,7 +390,7 @@ def merge(db: Session, node: QuestionTaxonomyNode, into: QuestionTaxonomyNode, s
                .values(node_id=into.node_id).execution_options(synchronize_session=False))
     node.status, node.merged_into_id, node.updated_by, node.updated_at = "MERGED", into.node_id, staff_id, utcnow()
     db.flush()
-    db.add(QuestionTaxonomyAlias(node_id=into.node_id, provider_id=into.provider_id, subject_id=into.subject_id, parent_id=into.parent_id,
+    db.add(QuestionTaxonomyAlias(node_id=into.node_id, provider_id=node.provider_id, subject_id=into.subject_id, parent_id=into.parent_id,
                                  alias=node.name, alias_key=node.name_key, approved_by=staff_id, approved_ip=ip))
     db.flush()
     return moved

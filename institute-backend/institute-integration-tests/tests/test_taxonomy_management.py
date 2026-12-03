@@ -124,7 +124,8 @@ def test_the_platform_list_is_managed_by_platform_administrators_and_links_platf
     pa = login(bank["pa1"])
     tree_ = client.get(f"{API}/question-taxonomy/tree?subject_id={bank['phy']}", headers=pa)                 # readable by provider staff
     assert [c["name"] for c in tree_.json()] == ["Laws of Motion"] and tree_.json()[0]["questions"] == 1
-    node(client, pa, world["p1"], bank["phy"], "CHAPTER", "Laws of Motion")                              # a provider's own list is separate
+    r = node(client, pa, world["p1"], bank["phy"], "CHAPTER", "Laws of Motion", status=409)              # the platform already has this name
+    assert r["detail"]["code"] == "NAME_TAKEN"
     nid = ch.json()["node_id"]
     assert client.patch(f"{API}/question-taxonomy/nodes/{nid}", json={"name": "x"}, headers=pa).status_code == 404
 
@@ -161,3 +162,157 @@ def test_unlinked_names_are_grouped_and_resolving_links_every_question(client, w
         assert [(q.chapter_id, q.chapter) for q in linked[:2]] == [(UUID(ch["node_id"]), "Laws of Motion")] * 2
         assert linked[2].chapter_id is None
     assert [g["value"] for g in client.get(url, headers=h).json() if g["level"] == "CHAPTER"] == ["Optics"]
+
+
+def test_providers_use_the_platform_list_alongside_their_own(client, world, bank, login, db_factory):
+    # the CSRF cookie belongs to the last login (and logins are rate limited): log in again only when the user changes
+    last = {}
+
+    def H(code):
+        if last.get("code") != code:
+            last["code"], last["h"] = code, login(code)
+        return last["h"]
+    plat = lambda level, name, parent=None: client.post(f"{API}/question-taxonomy/nodes", headers=H(bank["sa"]), json={   # noqa: E731
+        "subject_id": str(bank["phy"]), "level": level, "name": name, "parent_id": parent}).json()
+    mech = plat("CHAPTER", "Mechanics")
+    kin = plat("TOPIC", "Kinematics", mech["node_id"])
+    # a provider adds its own topic under the platform chapter; two providers may use the same new name without seeing each other
+    dyn1 = node(client, H(bank["pa1"]), world["p1"], bank["phy"], "TOPIC", "Dynamics", mech["node_id"])
+    dyn2 = node(client, H(bank["pa2"]), world["p2"], bank["phy"], "TOPIC", "Dynamics", mech["node_id"])
+    assert dyn1["provider_id"] == str(world["p1"]) and dyn2["node_id"] != dyn1["node_id"]
+    # ...but never a name the platform already has, at the same place or as a chapter
+    assert node(client, H(bank["pa1"]), world["p1"], bank["phy"], "TOPIC", "kinematics", mech["node_id"], status=409)["detail"]["code"] == "NAME_TAKEN"
+    node(client, H(bank["pa1"]), world["p1"], bank["phy"], "CHAPTER", "mechanics", status=409)
+    optics = node(client, H(bank["pa1"]), world["p1"], bank["phy"], "CHAPTER", "Optics")
+    # a platform record can not be the parent of a record on the platform list that belongs to a provider, nor a provider's the platform's
+    r = client.post(f"{API}/question-taxonomy/nodes", headers=H(bank["sa"]), json={"subject_id": str(bank["phy"]), "level": "TOPIC", "name": "X",
+                                                                         "parent_id": optics["node_id"]})
+    assert r.status_code == 422
+    # matching looks in both lists, and a provider's topic is found only by that provider
+    url = f"{API}/question-taxonomy/match?subject_id={bank['phy']}&provider_id=%s"
+    m = client.get(url % world["p1"] + "&level=CHAPTER&value=MECHANICS", headers=H(bank["pa1"])).json()
+    assert m["match"]["node_id"] == mech["node_id"] and m["match"]["provider_id"] is None
+    m = client.get(url % world["p1"] + f"&level=TOPIC&value=dynamics&parent_id={mech['node_id']}", headers=H(bank["pa1"])).json()
+    assert m["match"]["node_id"] == dyn1["node_id"]
+    m = client.get(url % world["p2"] + f"&level=TOPIC&value=dynamics&parent_id={mech['node_id']}", headers=H(bank["pa2"])).json()
+    assert m["match"]["node_id"] == dyn2["node_id"]
+    # a question is linked across both lists: platform chapter + the provider's own topic
+    r = client.post(f"{API}/questions", headers=H(bank["pa1"]), json=q_body(bank["phy"], branch_id=str(world["p1b1"]), chapter="mechanics",
+                                                                  topic="DYNAMICS", subtopic=None))
+    assert r.status_code == 201, r.text
+    q = client.get(f"{API}/questions/{r.json()['question_id']}", headers=H(bank["pa1"])).json()["question"]
+    assert (q["chapter_id"], q["topic_id"], q["chapter"], q["topic"]) == (mech["node_id"], dyn1["node_id"], "Mechanics", "Dynamics")
+    # an unknown chapter is refused once either list has records for the subject
+    r = client.post(f"{API}/questions", headers=H(bank["pa1"]), json=q_body(bank["phy"], branch_id=str(world["p1b1"]), chapter="Atoms", topic=None,
+                                                                  subtopic=None))
+    assert r.status_code in (409, 422), r.text
+    # the combined tree: platform records read-only, only this provider's topics and counts
+    tree_url = f"{API}/question-taxonomy/tree?subject_id={bank['phy']}&include_platform=true&provider_id=%s"
+    [t1, o1] = sorted(client.get(tree_url % world["p1"], headers=H(bank["pa1"])).json(), key=lambda c: c["name"] != "Mechanics")
+    assert t1["name"] == "Mechanics" and t1["provider_id"] is None and t1["questions"] == 1
+    assert sorted(c["name"] for c in t1["children"]) == ["Dynamics", "Kinematics"] and o1["name"] == "Optics"
+    [t2] = client.get(tree_url % world["p2"], headers=H(bank["pa2"])).json()
+    assert [c["name"] for c in t2["children"]] == ["Dynamics", "Kinematics"] and t2["questions"] == 0      # no counts of other providers
+    assert {c["node_id"] for c in t2["children"]} == {dyn2["node_id"], kin["node_id"]}
+    # providers may not change platform records
+    assert client.patch(f"{API}/question-taxonomy/nodes/{kin['node_id']}", json={"name": "x"}, headers=H(bank["pa1"])).status_code == 404
+    # ...but may ask for another spelling of one
+    r = client.post(f"{API}/question-taxonomy/alias-requests", headers=H(bank["pa1"]), json={"node_id": mech["node_id"], "alias": "Mech", "source": "QUESTION"})
+    assert r.status_code == 201 and r.json()["approved"] is False
+
+
+def test_a_typo_of_a_platform_name_is_suggested_while_typing(client, world, bank, login):
+    sa = login(bank["sa"])
+    plat = lambda level, name, parent=None: client.post(f"{API}/question-taxonomy/nodes", headers=sa, json={   # noqa: E731
+        "subject_id": str(bank["phy"]), "level": level, "name": name, "parent_id": parent}).json()
+    mech = plat("CHAPTER", "Mechanics")
+    kin = plat("TOPIC", "Kinematics", mech["node_id"])
+    pa = login(bank["pa1"])
+    for typo in ("Kinmatics", "Kinematic", "kinematics ", "KINEMATICS"):
+        r = client.get(f"{API}/question-taxonomy/suggest?subject_id={bank['phy']}&provider_id={world['p1']}&level=TOPIC&value={typo}"
+                       f"&parent_id={mech['node_id']}", headers=pa).json()
+        found = (r["match"] or {}).get("node_id") or r["preselect"]
+        assert found == kin["node_id"], typo                      # exact for case/spacing, suggested (never applied) for a typo
+        assert (r["match"] is None) == (typo in ("Kinmatics", "Kinematic"))
+
+
+def _platform(client, login, bank):
+    sa = login(bank["sa"])
+    mk = lambda level, name, parent=None: client.post(f"{API}/question-taxonomy/nodes", headers=sa, json={   # noqa: E731
+        "subject_id": str(bank["phy"]), "level": level, "name": name, "parent_id": parent}).json()
+    mech = mk("CHAPTER", "Mechanics")
+    return mech, mk("TOPIC", "Kinematics", mech["node_id"]), mk
+
+
+def test_creating_a_name_close_to_an_existing_one_must_be_confirmed(client, world, bank, login):
+    mech, kin, _ = _platform(client, login, bank)
+    h = login(bank["pa1"])
+    body = lambda level, name, parent=None, **extra: {"provider_id": str(world["p1"]), "subject_id": str(bank["phy"]), "level": level,   # noqa: E731
+                                                       "name": name, "parent_id": parent, **extra}
+    url = f"{API}/question-taxonomy/nodes"
+    # a typo of a platform topic, and of a platform chapter: refused until confirmed; an exact (case/space) repeat is simply taken
+    r = client.post(url, json=body("TOPIC", "Kinmatics", mech["node_id"]), headers=h)
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "SIMILAR_NAME" and "Kinematics" in r.json()["detail"]["message"]
+    assert client.post(url, json=body("CHAPTER", "Mechanic"), headers=h).json()["detail"]["code"] == "SIMILAR_NAME"
+    assert client.post(url, json=body("TOPIC", " kinematics", mech["node_id"]), headers=h).json()["detail"]["code"] == "NAME_TAKEN"
+    # an unrelated name needs no confirmation; a confirmed look-alike is created
+    assert client.post(url, json=body("TOPIC", "Optics lab", mech["node_id"]), headers=h).status_code == 201
+    r = client.post(url, json=body("TOPIC", "Kinmatics", mech["node_id"], allow_similar=True), headers=h)
+    assert r.status_code == 201 and r.json()["provider_id"] == str(world["p1"])
+
+
+def test_a_providers_record_is_merged_into_the_platform_record_and_its_name_stays_a_private_spelling(client, world, bank, login):
+    mech, kin, mk = _platform(client, login, bank)
+    h = login(bank["pa1"])
+    typo = client.post(f"{API}/question-taxonomy/nodes", headers=h, json={
+        "provider_id": str(world["p1"]), "subject_id": str(bank["phy"]), "level": "TOPIC", "name": "Kinmatics", "parent_id": mech["node_id"],
+        "allow_similar": True}).json()
+    r = client.post(f"{API}/questions", headers=h, json=q_body(bank["phy"], branch_id=str(world["p1b1"]), chapter="Mechanics",
+                                                                topic="Kinmatics", subtopic=None))
+    assert r.status_code == 201, r.text
+    qid = r.json()["question_id"]
+    assert client.get(f"{API}/questions/{qid}", headers=h).json()["question"]["topic_id"] == typo["node_id"]
+    # the platform record can not be folded into a provider's; another provider can not touch it; the owner may fold it into the platform's
+    assert client.post(f"{API}/question-taxonomy/nodes/{kin['node_id']}/merge", json={"into_id": typo["node_id"]}, headers=h).status_code == 404
+    h2 = login(bank["pa2"])
+    assert client.post(f"{API}/question-taxonomy/nodes/{typo['node_id']}/merge", json={"into_id": kin["node_id"]}, headers=h2).status_code == 404
+    h = login(bank["pa1"])
+    r = client.post(f"{API}/question-taxonomy/nodes/{typo['node_id']}/merge", json={"into_id": kin["node_id"]}, headers=h)
+    assert r.status_code == 200, r.text
+    assert r.json()["node_id"] == kin["node_id"] and [a["alias"] for a in r.json()["aliases"]] == ["Kinmatics"]       # the owner sees its spelling
+    q = client.get(f"{API}/questions/{qid}", headers=h).json()["question"]
+    assert (q["topic_id"], q["topic"]) == (kin["node_id"], "Kinematics")                                      # the question follows
+    # the spelling is recognised for this provider only
+    url = f"{API}/question-taxonomy/match?subject_id={bank['phy']}&level=TOPIC&value=kinmatics&parent_id={mech['node_id']}&provider_id=%s"
+    m = client.get(url % world["p1"], headers=h).json()
+    assert m["match"]["node_id"] == kin["node_id"] and m["matched_by"] == "ALIAS"
+    h2 = login(bank["pa2"])
+    assert client.get(url % world["p2"], headers=h2).json()["match"] is None                                  # another provider: only a suggestion
+    tree_url = f"{API}/question-taxonomy/tree?subject_id={bank['phy']}&include_platform=true&provider_id=%s"
+    [t2] = client.get(tree_url % world["p2"], headers=h2).json()
+    assert all(c["aliases"] == [] for c in t2["children"])                                                    # ...and never shown to it
+    h = login(bank["pa1"])
+    [t1] = client.get(tree_url % world["p1"], headers=h).json()
+    assert [a["alias"] for c in t1["children"] for a in c["aliases"]] == ["Kinmatics"]
+    # the provider may withdraw its own spelling, though the record is the platform's
+    alias_id = t1["children"][0]["aliases"][0]["alias_id"]
+    assert client.delete(f"{API}/question-taxonomy/aliases/{alias_id}", headers=login(bank["pa2"])).status_code == 404
+    assert client.delete(f"{API}/question-taxonomy/aliases/{alias_id}", headers=login(bank["pa1"])).status_code == 200
+
+
+def test_a_provider_chapter_merged_into_a_platform_chapter_brings_its_topics_along(client, world, bank, login):
+    mech, kin, mk = _platform(client, login, bank)
+    h = login(bank["pa1"])
+    own = node(client, h, world["p1"], bank["phy"], "CHAPTER", "Mech")                              # unrelated enough to be taken as typed
+    node(client, h, world["p1"], bank["phy"], "TOPIC", "Kinematics", own["node_id"])        # same name as a platform topic of the target
+    lab = node(client, h, world["p1"], bank["phy"], "TOPIC", "Lab skills", own["node_id"])
+    r = client.post(f"{API}/questions", headers=h, json=q_body(bank["phy"], branch_id=str(world["p1b1"]), chapter="Mech", topic="Kinematics",
+                                                                subtopic=None))
+    qid = r.json()["question_id"]
+    r = client.post(f"{API}/question-taxonomy/nodes/{own['node_id']}/merge", json={"into_id": mech["node_id"]}, headers=h)
+    assert r.status_code == 200, r.text
+    q = client.get(f"{API}/questions/{qid}", headers=h).json()["question"]
+    assert (q["chapter_id"], q["topic_id"]) == (mech["node_id"], kin["node_id"])                    # chapter and the same-named topic: both platform's
+    [t] = client.get(f"{API}/question-taxonomy/tree?subject_id={bank['phy']}&include_platform=true&provider_id={world['p1']}", headers=h).json()
+    assert sorted((c["name"], c["provider_id"]) for c in t["children"]) == sorted([("Kinematics", None), ("Lab skills", str(world["p1"]))])
+    assert lab["node_id"] in {c["node_id"] for c in t["children"]}                                  # the provider's other topic moved under it

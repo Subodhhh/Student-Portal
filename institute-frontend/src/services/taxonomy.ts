@@ -22,12 +22,16 @@ export type UnlinkedGroup = { level: TaxonomyLevel; value: string; parent_id: st
 export const suggestPath = (providerId: string | null, subjectId: string, level: TaxonomyLevel, value: string, parentId?: string | null) =>
   `${base}/suggest?${q({ provider_id: providerId, subject_id: subjectId, level, value, parent_id: parentId })}`;
 export const treePath = (providerId: string | null, subjectId: string, includeRetired = false) =>
-  `${base}/tree?${q({ provider_id: providerId, subject_id: subjectId, include_retired: includeRetired || null })}`;
+  `${base}/tree?${q({ provider_id: providerId, subject_id: subjectId, include_retired: includeRetired || null,
+    include_platform: providerId ? true : null })}`;               // a provider sees the platform's records (read-only) with its own
 export const requestsPath = (providerId: string | null) => `${base}/alias-requests?${q({ provider_id: providerId })}`;
 export const unlinkedPath = (providerId: string | null, subjectId: string) => `${base}/unlinked?${q({ provider_id: providerId, subject_id: subjectId })}`;
 
-export const createNode = (providerId: string | null, subjectId: string, level: TaxonomyLevel, name: string, parentId: string | null) =>
-  api<TaxNode>(`${base}/nodes`, { method: "POST", body: { provider_id: providerId, subject_id: subjectId, level, name, parent_id: parentId } });
+/** `allowSimilar`: confirm that a name close to an existing one (the server answers SIMILAR_NAME, 409) really is different. */
+export const createNode = (providerId: string | null, subjectId: string, level: TaxonomyLevel, name: string, parentId: string | null,
+  allowSimilar = false) =>
+  api<TaxNode>(`${base}/nodes`, { method: "POST", body: { provider_id: providerId, subject_id: subjectId, level, name, parent_id: parentId,
+    ...(allowSimilar ? { allow_similar: true } : {}) } });
 export const updateNode = (nodeId: string, change: { name?: string; status?: "RETIRED" | "ACTIVE" }) =>
   api<TaxNode>(`${base}/nodes/${nodeId}`, { method: "PATCH", body: change });
 export const addAlias = (nodeId: string, alias: string) => api<TaxNode>(`${base}/nodes/${nodeId}/aliases`, { method: "POST", body: { alias } });

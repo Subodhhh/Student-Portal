@@ -7,7 +7,7 @@ import {
   correctRow, imageSrc, importAnyway, resolveTaxonomy, rowsPath, taxonomyIssuesPath, taxonomyNodesPath, type ImageColumn, type ImportJob, type ImportRow,
   type RowData, type TaxonomyIssue, type TaxonomyNode,
 } from "../services/bulkImports";
-import type { Page } from "../services/api";
+import { ApiError, type Page } from "../services/api";
 
 const OPTIONS = ["a", "b", "c", "d"] as const;
 const MSQ_OPTIONS = ["a", "b", "c", "d", "e", "f", "g", "h"] as const;
@@ -217,10 +217,16 @@ function IssueItem({ job, issue, manager, parentName, nodes, onResolved }: {
   const [nodeId, setNodeId] = useState(issue.preselect ?? "");
   const [remember, setRemember] = useState(false);
   const act = useAction();
+  const [similar, setSimilar] = useState("");               // the server's "looks like “…”" warning: the next click on Create confirms it is different
   const level = LEVEL_LABEL[issue.level];
   const resolve = (action: "MAP" | "CREATE") => act.run(async () => {
-    await resolveTaxonomy(job.job_id, { level: issue.level, value: issue.value, parent_id: issue.parent_id, action,
-      ...(action === "CREATE" ? {} : { node_id: nodeId, remember }) });
+    try {
+      await resolveTaxonomy(job.job_id, { level: issue.level, value: issue.value, parent_id: issue.parent_id, action,
+        ...(action === "CREATE" ? { allow_similar: !!similar } : { node_id: nodeId, remember }) });
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "SIMILAR_NAME") { setSimilar(e.message); return; }
+      throw e;
+    }
     onResolved();
   });
   // suggestions first (best first), then every other record at this place
@@ -242,10 +248,11 @@ function IssueItem({ job, issue, manager, parentName, nodes, onResolved }: {
         </SelectField>
         <label className="row checkbox-field"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Remember this spelling</label>
         <Button small disabled={!nodeId} busy={act.busy} onClick={() => void resolve("MAP")}>Use this {level.toLowerCase()}</Button>
-        {manager && <Button variant="secondary" small busy={act.busy} onClick={() => void resolve("CREATE")}>Create “{issue.value}” as a new {level.toLowerCase()}</Button>}
+        {manager && <Button variant="secondary" small busy={act.busy} onClick={() => void resolve("CREATE")}>{similar ? "Create anyway: " : "Create "}“{issue.value}” as a new {level.toLowerCase()}</Button>}
       </div>
       {remember && <p className="small muted">{manager ? `“${issue.value}” will be recognised from now on.`
         : "An administrator will be asked to approve this spelling; your choice applies to this import now."}</p>}
+      {similar && <Alert kind="warn">{similar}</Alert>}
       {act.error && <Alert kind="error">{act.error}</Alert>}
     </li>
   );

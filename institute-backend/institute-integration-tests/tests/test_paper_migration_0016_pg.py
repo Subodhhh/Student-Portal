@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy.exc import IntegrityError
 
 from tests.test_marking_migrations_pg import BRANCH, PROVIDER, SUBJECT, seed_whole_number_data
-from tests.test_paper_migration_0006_pg import AFTER_PAPER, PAPER_HEAD, alembic, db, head, paper_at, run, sql  # noqa: F401
+from tests.test_paper_migration_0006_pg import AFTER_REFUSED_DOWNGRADE, AFTER_PAPER, PAPER_HEAD, alembic, db, head, paper_at, run, sql  # noqa: F401
 from tests.test_paper_migration_0006_pg import pytestmark  # noqa: F401
 
 BEFORE = "0015_question_types"
@@ -31,7 +31,7 @@ def session(db, size: int = 10, received: int = 0) -> None:
 def test_upgrade_keeps_jobs_and_allows_files_over_two_gib(db):
     at_0015_with_a_job(db)
     run(db, "paper", "upgrade", "head")
-    assert head(db) == PAPER_HEAD == "0018_question_bank_search"
+    assert head(db) == PAPER_HEAD == "0019_taxonomy_platform_children"
     assert sql(db, "select source_size from bulk_import_jobs") == [(12345,)]                     # kept
     sql(db, f"update bulk_import_jobs set source_size = {3 * GIB}")                              # over 2 GiB fits now
     assert sql(db, "select data_type from information_schema.columns where table_name = 'bulk_import_jobs' "
@@ -49,7 +49,7 @@ def test_downgrade_refuses_while_a_session_or_a_large_file_exists(db):
     run(db, "paper", "upgrade", "head")
     session(db)
     refused = alembic(db, "paper", "downgrade", BEFORE)
-    assert refused.returncode != 0 and "Downgrade refused" in refused.stderr and head(db) == PAPER_HEAD
+    assert refused.returncode != 0 and "Downgrade refused" in refused.stderr and head(db) == AFTER_REFUSED_DOWNGRADE
     sql(db, "delete from bulk_import_uploads")
     sql(db, f"update bulk_import_jobs set source_size = {3 * GIB}")
     refused = alembic(db, "paper", "downgrade", BEFORE)

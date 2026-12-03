@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy.exc import IntegrityError
 
 from tests.test_marking_migrations_pg import BRANCH, PROVIDER, QUESTION, SUBJECT, seed_whole_number_data
-from tests.test_paper_migration_0006_pg import AFTER_PAPER, PAPER_HEAD, alembic, db, head, paper_at, run, sql  # noqa: F401
+from tests.test_paper_migration_0006_pg import AFTER_REFUSED_DOWNGRADE, AFTER_PAPER, PAPER_HEAD, alembic, db, head, paper_at, run, sql  # noqa: F401
 from tests.test_paper_migration_0006_pg import pytestmark  # noqa: F401
 
 BEFORE = "0013_bulk_imports"
@@ -44,7 +44,7 @@ def test_upgrade_keeps_existing_rows_and_accepts_the_three_scopes(db):
     sql(db, f"insert into bulk_import_jobs(job_id, provider_id, branch_id, subject_id, file_format, file_name, source_size, source_sha256, "
             f"created_by) values (gen_random_uuid(), '{PROVIDER}', '{BRANCH}', '{SUBJECT}', 'XLSX', 'q.xlsx', 1, '{'b' * 64}', gen_random_uuid())")
     run(db, "paper", "upgrade", "head")
-    assert head(db) == PAPER_HEAD == "0018_question_bank_search"
+    assert head(db) == PAPER_HEAD == "0019_taxonomy_platform_children"
     # existing rows are untouched: the branch question keeps its (now: originating) branch, the old job becomes a PROVIDER job
     assert sql(db, f"select provider_id::text, branch_id::text from bank_questions where question_id = '{QUESTION}'") == [(PROVIDER, BRANCH)]
     assert sql(db, "select scope, branch_id::text from bulk_import_jobs") == [("PROVIDER", BRANCH)]
@@ -92,7 +92,7 @@ def test_downgrade_refuses_while_a_new_shape_exists(db):
         make()
         refused = alembic(db, "paper", "downgrade", BEFORE)
         assert refused.returncode != 0 and "Downgrade refused" in refused.stderr
-        assert head(db) == PAPER_HEAD                   # nothing changed
+        assert head(db) == AFTER_REFUSED_DOWNGRADE      # nothing older changed
         sql(db, undo)
     run(db, "paper", "downgrade", BEFORE)
     assert head(db) == BEFORE

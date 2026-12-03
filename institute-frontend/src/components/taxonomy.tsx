@@ -3,7 +3,7 @@ import { useAuth } from "../auth/AuthContext";
 import { useScope } from "../auth/ScopeContext";
 import { isGlobalRole } from "../auth/roles";
 import { useAction, useApi, useReference } from "../hooks/useApi";
-import type { Page } from "../services/api";
+import { ApiError, type Page } from "../services/api";
 import type { TaxonomyLevel } from "../services/bulkImports";
 import {
   addAlias, createNode, decideRequest, mergeNode, removeAlias, requestsPath, resolveUnlinked, treePath, unlinkedPath, updateNode,
@@ -85,7 +85,8 @@ function SubjectTaxonomy({ providerId, subjectId, manager }: { providerId: strin
         ) : (
           <ul className="taxonomy-tree">
             {tree.data.filter((n) => matches(n, text)).map((n) => (
-              <NodeItem key={n.node_id} node={n} text={text} manager={manager} busy={act.busy} onDialog={setDialog} onChange={change} />
+              <NodeItem key={n.node_id} node={n} text={text} manager={manager} providerView={providerId !== null} busy={act.busy}
+                onDialog={setDialog} onChange={change} />
             ))}
           </ul>
         )}
@@ -98,37 +99,42 @@ function SubjectTaxonomy({ providerId, subjectId, manager }: { providerId: strin
   );
 }
 
-function NodeItem({ node, text, manager, busy, onDialog, onChange }: { node: TreeNode; text: string; manager: boolean; busy: boolean;
-  onDialog: (d: Dialog) => void; onChange: (run: () => Promise<unknown>) => void }) {
+function NodeItem({ node, text, manager, providerView, busy, onDialog, onChange }: { node: TreeNode; text: string; manager: boolean;
+  providerView: boolean; busy: boolean; onDialog: (d: Dialog) => void; onChange: (run: () => Promise<unknown>) => void }) {
   const child = CHILD[node.level];
   const active = node.status === "ACTIVE";
+  const shared = providerView && node.provider_id === null;          // a platform record shown in a provider's list: read-only, but the provider may add its own topics under it
+  const edit = manager && !shared;
   return (
     <li>
       <div className="row wrap taxonomy-node">
         <strong>{node.name}</strong>
         <span className="small muted">{WORD[node.level]} · {node.questions} question(s)</span>
+        {shared && <span className="badge" title="Managed by the platform; you can add your own topics under it">Platform</span>}
         {!active && <StatusBadge status={node.status} />}
         {node.aliases.map((a) => (
           <span key={a.alias_id} className="badge" title="Another accepted spelling">{a.alias}
-            {manager && <button type="button" className="link-btn" aria-label={`Remove spelling ${a.alias}`} disabled={busy}
+            {edit && <button type="button" className="link-btn" aria-label={`Remove spelling ${a.alias}`} disabled={busy}
               onClick={() => onChange(() => removeAlias(a.alias_id))}> ×</button>}</span>
         ))}
         {manager && active && (
           <span className="row">
             {child && <Button small variant="secondary" onClick={() => onDialog({ kind: "add", level: child, parent: node })}>Add {WORD[child]}</Button>}
-            <Button small variant="secondary" onClick={() => onDialog({ kind: "rename", node })}>Rename</Button>
-            <Button small variant="secondary" onClick={() => onDialog({ kind: "alias", node })}>Add spelling</Button>
-            <Button small variant="secondary" onClick={() => onDialog({ kind: "merge", node })}>Merge into…</Button>
-            <Button small variant="secondary" busy={busy} onClick={() => onChange(() => updateNode(node.node_id, { status: "RETIRED" }))}>Retire</Button>
+            {edit && <>
+              <Button small variant="secondary" onClick={() => onDialog({ kind: "rename", node })}>Rename</Button>
+              <Button small variant="secondary" onClick={() => onDialog({ kind: "alias", node })}>Add spelling</Button>
+              <Button small variant="secondary" onClick={() => onDialog({ kind: "merge", node })}>Merge into…</Button>
+              <Button small variant="secondary" busy={busy} onClick={() => onChange(() => updateNode(node.node_id, { status: "RETIRED" }))}>Retire</Button>
+            </>}
           </span>
         )}
-        {manager && node.status === "RETIRED" && (
+        {edit && node.status === "RETIRED" && (
           <Button small variant="secondary" busy={busy} onClick={() => onChange(() => updateNode(node.node_id, { status: "ACTIVE" }))}>Restore</Button>
         )}
       </div>
       {node.children.length > 0 && (
         <ul>{node.children.filter((c) => matches(c, text) || node.name.toLowerCase().includes(text)).map((c) => (
-          <NodeItem key={c.node_id} node={c} text={text} manager={manager} busy={busy} onDialog={onDialog} onChange={onChange} />
+          <NodeItem key={c.node_id} node={c} text={text} manager={manager} providerView={providerView} busy={busy} onDialog={onDialog} onChange={onChange} />
         ))}</ul>
       )}
     </li>
@@ -138,18 +144,26 @@ function NodeItem({ node, text, manager, busy, onDialog, onChange }: { node: Tre
 function NodeDialog({ dialog, providerId, subjectId, all, onClose, onDone }: { dialog: Dialog; providerId: string | null; subjectId: string;
   all: TreeNode[]; onClose: () => void; onDone: () => void }) {
   const [value, setValue] = useState(dialog.kind === "rename" ? dialog.node.name : "");
+  const [similar, setSimilar] = useState("");                  // the server's "looks like “…”" warning: the next click confirms it is different
   const act = useAction();
   const node = dialog.kind === "add" ? null : dialog.node;
-  // a duplicate merges only into an active record of the same level under the same parent
-  const targets = node ? all.filter((n) => n.node_id !== node.node_id && n.level === node.level && n.parent_id === node.parent_id && n.status === "ACTIVE") : [];
+  // a duplicate merges only into an active record of the same level under the same parent: of its own list - or the platform's, for a provider's record
+  const targets = node ? all.filter((n) => n.node_id !== node.node_id && n.level === node.level && n.parent_id === node.parent_id && n.status === "ACTIVE"
+    && (n.provider_id === node.provider_id || (node.provider_id !== null && n.provider_id === null))) : [];
+  const toPlatform = !!node && node.provider_id !== null && targets.find((n) => n.node_id === value)?.provider_id === null;
   const title = dialog.kind === "add" ? `Add ${WORD[dialog.level]}${dialog.parent ? ` to “${dialog.parent.name}”` : ""}`
     : dialog.kind === "rename" ? `Rename “${dialog.node.name}”` : dialog.kind === "alias" ? `Another spelling of “${dialog.node.name}”`
       : `Merge “${dialog.node.name}” into…`;
   const save = () => void act.run(async () => {
-    if (dialog.kind === "add") await createNode(providerId, subjectId, dialog.level, value, dialog.parent?.node_id ?? null);
-    else if (dialog.kind === "rename") await updateNode(dialog.node.node_id, { name: value });
-    else if (dialog.kind === "alias") await addAlias(dialog.node.node_id, value);
-    else await mergeNode(dialog.node.node_id, value);
+    try {
+      if (dialog.kind === "add") await createNode(providerId, subjectId, dialog.level, value, dialog.parent?.node_id ?? null, !!similar);
+      else if (dialog.kind === "rename") await updateNode(dialog.node.node_id, { name: value });
+      else if (dialog.kind === "alias") await addAlias(dialog.node.node_id, value);
+      else await mergeNode(dialog.node.node_id, value);
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "SIMILAR_NAME") { setSimilar(e.message); return; }
+      throw e;
+    }
     onDone();
   });
   return (
@@ -159,17 +173,19 @@ function NodeDialog({ dialog, providerId, subjectId, all, onClose, onDone }: { d
         <>
           <p className="small">Its {node!.questions} question(s), its topics and its other spellings move to the chosen record, and
             “{node!.name}” becomes another spelling of it. Nothing is deleted.</p>
+          {toPlatform && <p className="small">It is a platform record: “{node!.name}” stays recognised as another name for it in your institute only.</p>}
           <SelectField label="Keep" value={value} onChange={(e) => setValue(e.target.value)}>
             <option value="">Choose…</option>{targets.map((n) => <option key={n.node_id} value={n.node_id}>{n.name}</option>)}
           </SelectField>
         </>
       ) : (
-        <Field label={dialog.kind === "alias" ? "Spelling" : "Name"} value={value} onChange={(e) => setValue(e.target.value)} maxLength={80} />
+        <Field label={dialog.kind === "alias" ? "Spelling" : "Name"} value={value} onChange={(e) => { setValue(e.target.value); setSimilar(""); }} maxLength={80} />
       )}
+      {similar && <Alert kind="warn">{similar}</Alert>}
       {dialog.kind === "rename" && <p className="small muted">The questions filed under it show the new name.</p>}
       <div className="modal-actions">
         <Button variant="secondary" onClick={onClose}>Cancel</Button>
-        <Button busy={act.busy} disabled={!value.trim()} onClick={save}>{dialog.kind === "merge" ? "Merge" : "Save"}</Button>
+        <Button busy={act.busy} disabled={!value.trim()} onClick={save}>{dialog.kind === "merge" ? "Merge" : similar ? "Create anyway" : "Save"}</Button>
       </div>
     </Modal>
   );

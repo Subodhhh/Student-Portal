@@ -26,7 +26,10 @@ STUDENT_SCHEMA = BACKEND.parent / "tests" / "e2e" / "student_chain_schema.sql"
 COMMON = BACKEND / "institute-common"
 BEFORE_PAPER = ("identity", "organization", "academics", "enrollment")          # the order the deployments and the E2E harness use
 AFTER_PAPER = ("exam", "operations")
-PAPER_HEAD = "0018_question_bank_search"                                                                 # the latest paper revision
+PAPER_HEAD = "0019_taxonomy_platform_children"
+# A refused downgrade (an older migration's guard) leaves the database at 0018, not at the head: 0018's CONCURRENTLY index drop runs in an
+# autocommit block, which commits the step before it (0019's downgrade) - the refusal only rolls back what follows.
+AFTER_REFUSED_DOWNGRADE = "0018_question_bank_search"                                                                 # the latest paper revision
 
 
 @pytest.fixture()

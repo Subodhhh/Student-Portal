@@ -1,0 +1,643 @@
+{
+ "subject": "Mathematics",
+ "aliases": [
+  "Maths",
+  "Math"
+ ],
+ "chapters": [
+  {
+   "name": "Sets, Relations and Functions",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Sets and their operations",
+     "subtopics": []
+    },
+    {
+     "name": "Relations and their types",
+     "subtopics": []
+    },
+    {
+     "name": "Functions: types, domain and range",
+     "subtopics": []
+    },
+    {
+     "name": "Composition and inverse of functions",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Complex Numbers",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Algebra of complex numbers",
+     "subtopics": []
+    },
+    {
+     "name": "Argand plane, modulus and argument",
+     "subtopics": []
+    },
+    {
+     "name": "Polar form and De Moivre's theorem",
+     "subtopics": []
+    },
+    {
+     "name": "Roots of unity",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Quadratic Equations and Inequalities",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Roots and nature of roots of quadratic equations",
+     "subtopics": []
+    },
+    {
+     "name": "Relations between roots and coefficients",
+     "subtopics": []
+    },
+    {
+     "name": "Quadratic expressions and sign of a quadratic",
+     "subtopics": []
+    },
+    {
+     "name": "Linear and quadratic inequalities",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Mathematical Induction",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Principle of mathematical induction",
+     "subtopics": []
+    },
+    {
+     "name": "Applications of induction",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Permutations and Combinations",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Fundamental principle of counting",
+     "subtopics": []
+    },
+    {
+     "name": "Permutations",
+     "subtopics": []
+    },
+    {
+     "name": "Combinations",
+     "subtopics": []
+    },
+    {
+     "name": "Circular permutations and distribution problems",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Binomial Theorem",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Binomial theorem for a positive integral index",
+     "subtopics": []
+    },
+    {
+     "name": "General term and middle term",
+     "subtopics": []
+    },
+    {
+     "name": "Properties of binomial coefficients",
+     "subtopics": []
+    },
+    {
+     "name": "Binomial theorem for any index",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Sequences and Series",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Arithmetic progression",
+     "subtopics": []
+    },
+    {
+     "name": "Geometric progression",
+     "subtopics": []
+    },
+    {
+     "name": "Arithmetic-geometric progression",
+     "subtopics": []
+    },
+    {
+     "name": "Harmonic progression and means",
+     "subtopics": []
+    },
+    {
+     "name": "Sum of special series",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Matrices",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Types of matrices and operations",
+     "subtopics": []
+    },
+    {
+     "name": "Transpose, symmetric and skew-symmetric matrices",
+     "subtopics": []
+    },
+    {
+     "name": "Inverse of a matrix and elementary operations",
+     "subtopics": []
+    },
+    {
+     "name": "Applications of matrices",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Determinants",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Determinants and their properties",
+     "subtopics": []
+    },
+    {
+     "name": "Minors, cofactors and adjoint",
+     "subtopics": []
+    },
+    {
+     "name": "Solving systems of linear equations",
+     "subtopics": []
+    },
+    {
+     "name": "Area of a triangle using determinants",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Trigonometric Functions and Identities",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Trigonometric ratios and functions",
+     "subtopics": []
+    },
+    {
+     "name": "Compound, multiple and sub-multiple angles",
+     "subtopics": []
+    },
+    {
+     "name": "Transformation formulae",
+     "subtopics": []
+    },
+    {
+     "name": "Graphs of trigonometric functions",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Trigonometric Equations",
+   "part": 1,
+   "topics": [
+    {
+     "name": "General solutions of trigonometric equations",
+     "subtopics": []
+    },
+    {
+     "name": "Trigonometric inequalities",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Inverse Trigonometric Functions",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Definition, domain and range",
+     "subtopics": []
+    },
+    {
+     "name": "Properties of inverse trigonometric functions",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Properties of Triangles",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Sine, cosine and projection rules",
+     "subtopics": []
+    },
+    {
+     "name": "Area, circumradius and inradius",
+     "subtopics": []
+    },
+    {
+     "name": "Heights and distances",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Straight Lines",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Slope and equations of a line",
+     "subtopics": []
+    },
+    {
+     "name": "Distance of a point from a line and angle between lines",
+     "subtopics": []
+    },
+    {
+     "name": "Family of lines and locus",
+     "subtopics": []
+    },
+    {
+     "name": "Transformation of axes",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Pair of Straight Lines",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Homogeneous equation of second degree",
+     "subtopics": []
+    },
+    {
+     "name": "Angle between and bisectors of a pair of lines",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Circles",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Standard and general equations of a circle",
+     "subtopics": []
+    },
+    {
+     "name": "Tangent and normal",
+     "subtopics": []
+    },
+    {
+     "name": "Chord of contact and director circle",
+     "subtopics": []
+    },
+    {
+     "name": "Family of circles and radical axis",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Parabola",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Equation, focus, directrix and latus rectum",
+     "subtopics": []
+    },
+    {
+     "name": "Tangent and normal to a parabola",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Ellipse",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Equation, foci and eccentricity",
+     "subtopics": []
+    },
+    {
+     "name": "Tangent and normal to an ellipse",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Hyperbola",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Equation, foci and eccentricity",
+     "subtopics": []
+    },
+    {
+     "name": "Asymptotes and tangent to a hyperbola",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Limits",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Concept of limit and algebra of limits",
+     "subtopics": []
+    },
+    {
+     "name": "Standard limits and evaluation techniques",
+     "subtopics": []
+    },
+    {
+     "name": "L'Hopital's rule",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Continuity and Differentiability",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Continuity of functions",
+     "subtopics": []
+    },
+    {
+     "name": "Differentiability and derivatives of standard functions",
+     "subtopics": []
+    },
+    {
+     "name": "Chain rule, implicit and parametric differentiation",
+     "subtopics": []
+    },
+    {
+     "name": "Logarithmic differentiation and higher order derivatives",
+     "subtopics": []
+    },
+    {
+     "name": "Rolle's and Lagrange's mean value theorems",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Applications of Derivatives",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Rate of change and approximations",
+     "subtopics": []
+    },
+    {
+     "name": "Tangents and normals",
+     "subtopics": []
+    },
+    {
+     "name": "Increasing and decreasing functions",
+     "subtopics": []
+    },
+    {
+     "name": "Maxima and minima",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Indefinite Integrals",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Integration as the inverse of differentiation",
+     "subtopics": []
+    },
+    {
+     "name": "Integration by substitution and by parts",
+     "subtopics": []
+    },
+    {
+     "name": "Integration of rational and irrational functions",
+     "subtopics": []
+    },
+    {
+     "name": "Integration of trigonometric functions",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Definite Integrals",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Fundamental theorem of calculus",
+     "subtopics": []
+    },
+    {
+     "name": "Properties of definite integrals",
+     "subtopics": []
+    },
+    {
+     "name": "Definite integral as the limit of a sum",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Applications of Integrals",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Area under curves",
+     "subtopics": []
+    },
+    {
+     "name": "Area between curves",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Differential Equations",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Order and degree of a differential equation",
+     "subtopics": []
+    },
+    {
+     "name": "Variable separable and homogeneous equations",
+     "subtopics": []
+    },
+    {
+     "name": "Linear differential equations",
+     "subtopics": []
+    },
+    {
+     "name": "Formation of differential equations",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Vector Algebra",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Vectors and their algebra",
+     "subtopics": []
+    },
+    {
+     "name": "Scalar product and vector product",
+     "subtopics": []
+    },
+    {
+     "name": "Scalar triple product and vector triple product",
+     "subtopics": []
+    },
+    {
+     "name": "Applications of vectors",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Three Dimensional Geometry",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Direction cosines and direction ratios",
+     "subtopics": []
+    },
+    {
+     "name": "Equations of a line in space",
+     "subtopics": []
+    },
+    {
+     "name": "Equations of a plane",
+     "subtopics": []
+    },
+    {
+     "name": "Angles, distances, skew lines and coplanarity",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Probability",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Probability of events and addition theorem",
+     "subtopics": []
+    },
+    {
+     "name": "Conditional probability and multiplication theorem",
+     "subtopics": []
+    },
+    {
+     "name": "Bayes' theorem",
+     "subtopics": []
+    },
+    {
+     "name": "Random variables and probability distributions",
+     "subtopics": []
+    },
+    {
+     "name": "Binomial distribution",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Statistics",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Measures of central tendency",
+     "subtopics": []
+    },
+    {
+     "name": "Measures of dispersion: variance and standard deviation",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Mathematical Reasoning and Logic",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Statements and logical connectives",
+     "subtopics": []
+    },
+    {
+     "name": "Truth tables, tautology and contradiction",
+     "subtopics": []
+    },
+    {
+     "name": "Quantifiers and negation",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Linear Programming",
+   "part": 2,
+   "topics": [
+    {
+     "name": "Linear inequalities in two variables",
+     "subtopics": []
+    },
+    {
+     "name": "Formulation and graphical solution of linear programming problems",
+     "subtopics": []
+    }
+   ]
+  },
+  {
+   "name": "Linear Inequalities",
+   "part": 1,
+   "topics": [
+    {
+     "name": "Inequalities in one and two variables",
+     "subtopics": []
+    },
+    {
+     "name": "Graphical solution of systems of inequalities",
+     "subtopics": []
+    }
+   ]
+  }
+ ]
+}
