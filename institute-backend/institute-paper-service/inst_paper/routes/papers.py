@@ -24,7 +24,7 @@ from institute_common.models.academics import ProviderSubject, Subject
 from institute_common.models.org import Branch
 from institute_common.models.papers import (
     Paper, PaperShare, PaperUpload, PaperVersion, PaperVersionEvent, PaperVersionQuestion,
-    IMAGE_FIELD_COLUMNS, Question, QuestionImageAsset, QuestionVersion, QuestionVersionAsset, StoredFile,
+    IMAGE_FIELD_COLUMNS, Question, QuestionImageAsset, QuestionTaxonomyNode, QuestionVersion, QuestionVersionAsset, StoredFile,
 )
 from institute_common.objectstore import ObjectStoreError, store_named
 from institute_common.util import escape_like, need_reason, paginate
@@ -850,6 +850,13 @@ def question_taxonomy(scope: str = Query(default="ALL", pattern="^(ALL|GLOBAL|PR
     for col in ("exam_type", "target_class", "chapter", "topic", "subtopic"):
         c = getattr(sub.c, col)
         out[col] = [v for (v,) in db.execute(select(c).where(c.is_not(None)).distinct().order_by(c).limit(500))]
+    if subject_id:                                         # also offer the syllabus names (platform list + the caller's own), used or not
+        prov = _branch(db, branch_id).provider_id if branch_id else provider_id or bank_access.single_provider(p)
+        nodes = db.execute(select(QuestionTaxonomyNode.level, QuestionTaxonomyNode.name).where(
+            taxonomy.scope(QuestionTaxonomyNode, prov), QuestionTaxonomyNode.subject_id.in_(subject_id),
+            QuestionTaxonomyNode.status == "ACTIVE")).all()
+        for level, col in (("CHAPTER", "chapter"), ("TOPIC", "topic"), ("SUBTOPIC", "subtopic")):
+            out[col] = sorted({*out[col], *(n for lv, n in nodes if lv == level)})
     out["difficulty"], out["pattern"] = list(DIFFICULTIES), list(PATTERNS)
     return out
 

@@ -316,3 +316,15 @@ def test_a_provider_chapter_merged_into_a_platform_chapter_brings_its_topics_alo
     [t] = client.get(f"{API}/question-taxonomy/tree?subject_id={bank['phy']}&include_platform=true&provider_id={world['p1']}", headers=h).json()
     assert sorted((c["name"], c["provider_id"]) for c in t["children"]) == sorted([("Kinematics", None), ("Lab skills", str(world["p1"]))])
     assert lab["node_id"] in {c["node_id"] for c in t["children"]}                                  # the provider's other topic moved under it
+
+
+def test_the_bank_filters_offer_the_syllabus_names_even_before_any_question_uses_them(client, world, bank, login):
+    mech, kin, mk = _platform(client, login, bank)
+    h = login(bank["pa1"])
+    own = client.post(f"{API}/question-taxonomy/nodes", headers=h, json={"provider_id": str(world["p1"]), "subject_id": str(bank["phy"]),
+                                                                          "level": "CHAPTER", "name": "Our own chapter"}).json()
+    url = f"{API}/question-taxonomy?scope=ALL&subject_id={bank['phy']}"
+    r = client.get(url, headers=h).json()
+    assert {"Mechanics", "Our own chapter"} <= set(r["chapter"]) and "Kinematics" in r["topic"]      # platform + own list
+    assert own["name"] not in client.get(url, headers=login(bank["pa2"])).json()["chapter"]            # another provider's list stays private
+    assert "Mechanics" not in client.get(f"{API}/question-taxonomy?scope=ALL", headers=h).json()["chapter"]   # no subject: used names only
