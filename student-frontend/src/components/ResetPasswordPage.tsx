@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import "../App.css";
+import "../styles/ResetPasswordPage.css";
 import { resetStudentPassword } from "../hooks/authService";
 
 export default function ResetPasswordPage() {
@@ -55,8 +55,8 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <div className="login-page">
-      <div className="login-card">
+    <div className="reset-page">
+      <div className="reset-card">
         <h1>Reset Password</h1>
 
         <p className="forgot-password-description">
