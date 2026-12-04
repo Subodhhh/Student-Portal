@@ -48,6 +48,10 @@ class Student(Base):
         nullable=True,
     )
 
+    # When the student accepted the Privacy Notice (set when they choose their password) and which version; migration 0004.
+    privacy_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    privacy_version: Mapped[str | None] = mapped_column(String(20), nullable=True)
+
     status: Mapped[str] = mapped_column(
         Enum("ACTIVE", name="student_status"),
         nullable=False,

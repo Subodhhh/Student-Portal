@@ -25,6 +25,7 @@ export async function loginStudent(login: string, password: string) {
 export async function resetStudentPassword(
   token: string,
   newPassword: string,
+  acceptPrivacy = false,
 ) {
   const response = await fetch(`${AUTH_API_URL}/auth/reset-password`, {
     method: "POST",
@@ -35,6 +36,7 @@ export async function resetStudentPassword(
     body: JSON.stringify({
       token,
       new_password: newPassword,
+      accept_privacy: acceptPrivacy,
     }),
   });
 

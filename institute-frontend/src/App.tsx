@@ -8,6 +8,7 @@ import "./styles/base.css";
 import { AuthProvider } from "./auth/AuthContext";
 import { ScopeProvider } from "./auth/ScopeContext";
 import AppShell from "./components/AppShell";
+import { PrivacyNoticePage } from "./pages/PrivacyNoticePage";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { Card } from "./components/ui";
 import AccountPage from "./pages/AccountPage";
@@ -42,7 +43,8 @@ export function AppRoutes() {
       <Route path="/verify-email" element={<VerifyEmailPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
-      <Route path="/forbidden" element={<Forbidden />} />
+      <Route path="/privacy" element={<PrivacyNoticePage />} />
+<Route path="/forbidden" element={<Forbidden />} />
       <Route element={<ProtectedRoute />}>
         <Route element={<ScopeProvider><UploadsProvider><AppShell /></UploadsProvider></ScopeProvider>}>
           <Route index element={<DashboardPage />} />

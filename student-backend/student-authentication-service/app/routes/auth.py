@@ -231,6 +231,9 @@ def forgot_password(
     return generic_response
 
 
+PRIVACY_NOTICE_VERSION = "2026-12-04"  # keep equal to the version shown on the student portal's /privacy page
+
+
 @router.post("/reset-password")
 def reset_password(
     request: ResetPasswordRequest,
@@ -280,6 +283,13 @@ def reset_password(
             status_code=400,
             detail="Invalid or expired reset token",
         )
+
+    # Choosing a first password (a setup link) is where the student meets the Privacy Notice, so it must be accepted there.
+    if token.token_type == "PASSWORD_SETUP" and not request.accept_privacy:
+        raise HTTPException(status_code=422, detail="Please accept the Privacy Notice to continue.")
+    if request.accept_privacy:
+        student.privacy_accepted_at = datetime.now(timezone.utc)
+        student.privacy_version = PRIVACY_NOTICE_VERSION
 
     student.password_hash = hash_password(request.new_password)
 

@@ -13,6 +13,7 @@ export default function ResetPasswordPage() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [accepted, setAccepted] = useState(false);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -35,10 +36,15 @@ export default function ResetPasswordPage() {
       return;
     }
 
+    if (!accepted) {
+      setError("Please accept the Privacy Notice to continue.");
+      return;
+    }
+
     try {
       setLoading(true);
 
-      await resetStudentPassword(token, password);
+      await resetStudentPassword(token, password, accepted);
 
       setMessage("Password reset successful. You can now log in.");
       setPassword("");
@@ -91,6 +97,22 @@ export default function ResetPasswordPage() {
             }}
             disabled={loading}
           />
+
+          <label className="privacy-consent">
+            <input
+              type="checkbox"
+              checked={accepted}
+              onChange={(event) => {
+                setAccepted(event.target.checked);
+                setError("");
+              }}
+              disabled={loading}
+            />
+            <span>
+              I have read and accept the{" "}
+              <Link to="/privacy" target="_blank" rel="noopener noreferrer">Privacy Notice</Link>.
+            </span>
+          </label>
 
           {error && <p className="login-error">{error}</p>}
 

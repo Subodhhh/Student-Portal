@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { loginStudent } from "../../hooks/authService";
 import "../../styles/LoginPage.css";
 
@@ -156,6 +156,10 @@ function LoginPage() {
             )}
           </button>
         </form>
+
+        <p className="login-privacy-link">
+          <Link to="/privacy">Privacy Notice</Link>
+        </p>
       </div>
     </div>
   );

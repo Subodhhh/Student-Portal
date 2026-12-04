@@ -74,6 +74,8 @@ function ForgotPasswordPage() {
                 Back to Login
               </Link>
             </form>
+
+            <Link to="/privacy" className="privacy-link">Privacy Notice</Link>
           </>
         ) : (
           <>

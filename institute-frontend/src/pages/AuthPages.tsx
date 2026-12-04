@@ -154,6 +154,7 @@ export function LoginPage() {
           <Link to="/forgot-password" className="small">Forgot password?</Link>
         </div>
       </form>
+      <p className="muted small" style={{ marginTop: 16, textAlign: "center" }}><Link to="/privacy">Privacy Notice</Link></p>
     </AuthLayout>
   );
 }

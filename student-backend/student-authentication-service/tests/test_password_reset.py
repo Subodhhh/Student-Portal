@@ -134,6 +134,14 @@ def test_an_onboarding_setup_link_sets_the_password_too(env):
     db = Session()
     issue_reset_link(db, db.get(Student, "STU000001"), setup=True)
     assert db.scalar(select(PasswordSetupResetToken)).token_type == "PASSWORD_SETUP"
-    assert client.post("/auth/reset-password", json={"token": _token(sent), "new_password": "New-password-456"}).status_code == 200
+    raw = _token(sent)
+    # a first password needs the Privacy Notice accepted; nothing is changed until it is
+    refused = client.post("/auth/reset-password", json={"token": raw, "new_password": "New-password-456"})
+    assert refused.status_code == 422 and "Privacy Notice" in refused.json()["detail"]
     db.expire_all()
-    assert verify_password("New-password-456", db.get(Student, "STU000001").password_hash)
+    assert db.get(Student, "STU000001").privacy_accepted_at is None
+    assert client.post("/auth/reset-password", json={"token": raw, "new_password": "New-password-456", "accept_privacy": True}).status_code == 200
+    db.expire_all()
+    student = db.get(Student, "STU000001")
+    assert verify_password("New-password-456", student.password_hash)
+    assert student.privacy_accepted_at is not None and student.privacy_version
