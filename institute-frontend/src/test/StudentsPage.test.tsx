@@ -66,3 +66,38 @@ describe("Subject-wise enrollment", () => {
     expect(calls.filter((c) => c.method === "POST").map((c) => c.path)).toEqual(["/api/v1/enrollments/e2/password-setup-link"]);
   });
 });
+
+describe("Bulk student upload", () => {
+  const counts = (o: Record<string, number>) => ({ VALID: 0, INVALID: 0, SKIPPED: 0, ENROLLED: 0, FAILED: 0, ...o });
+  const job = (status: string, o: Record<string, number>, links = { PENDING: 0, SENT: 0, FAILED: 0 }) =>
+    ({ job_id: "j1", mode: "INSTITUTE", status, total: 3, file_name: "s.xlsx", counts: counts(o), new_students: 2, links });
+
+  it("checks the file, shows the problem rows, imports in steps and offers the institute level to a Provider Admin", async () => {
+    let runs = 0;
+    const calls = stubApi({
+      "/api/v1/auth/me": me("PROVIDER_ADMIN", ["enrollment.manage"], { assignments: [{ role: "PROVIDER_ADMIN", provider_id: "p1", branch_id: null }] }),
+      "/api/v1/notifications/unread-count": { unread_count: 0 }, "/api/v1/providers": page([{ provider_id: "p1", name: "Alpha", status: "ACTIVE" }]),
+      "/api/v1/providers/p1/branches": page([{ branch_id: "b1", provider_id: "p1", name: "Main", city: null, status: "ACTIVE" }]),
+      "/api/v1/branches/b1/enrollments": page([E1]), "/api/v1/branches/b1/batches": page([]), "/api/v1/providers/p1/subjects": [PHY],
+      "POST /api/v1/student-imports": job("PREVIEW", { VALID: 2, INVALID: 1 }),
+      "/api/v1/student-imports/j1/rows": (url: URL) => page(url.searchParams.get("status") === "INVALID"
+        ? [{ row_no: 4, status: "INVALID", errors: ["Phone must be exactly 10 digits."], name: "Bad Phone", email: "bad@example.com" }] : []),
+      "POST /api/v1/student-imports/j1/confirm": job("RUNNING", { VALID: 2, INVALID: 1 }),
+      "POST /api/v1/student-imports/j1/run": () => (++runs < 2 ? job("RUNNING", { VALID: 1, ENROLLED: 1, INVALID: 1 })
+        : job("DONE", { ENROLLED: 2, INVALID: 1 }, { PENDING: 0, SENT: 2, FAILED: 0 })),
+    });
+    renderApp("/students?tab=branch");
+    fireEvent.click(await screen.findByRole("button", { name: "Bulk upload" }));
+    const d = await screen.findByRole("dialog", { name: "Bulk upload students" });
+    fireEvent.click(within(d).getByLabelText(/Institute level/));
+    fireEvent.change(within(d).getByLabelText("File"), { target: { files: [new File(["x"], "s.xlsx")] } });
+    fireEvent.click(within(d).getByRole("button", { name: "Check file" }));
+    expect(await within(d).findByText(/2 of 3 students are ready to import/)).toBeTruthy();
+    expect(within(d).getByText("Phone must be exactly 10 digits.")).toBeTruthy();
+    expect(calls.find((c) => c.method === "POST" && c.path === "/api/v1/student-imports")!.body).toMatchObject({ mode: "INSTITUTE", provider_id: "p1", file: "s.xlsx" });
+    fireEvent.click(within(d).getByRole("button", { name: "Import 2 students" }));
+    expect(await within(d).findByText(/Import finished: 2 enrolled/)).toBeTruthy();
+    expect(within(d).getByText(/Setup links: 2 sent/)).toBeTruthy();
+    expect(runs).toBe(2);
+  });
+});

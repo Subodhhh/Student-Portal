@@ -2,6 +2,7 @@
 student per hour, and independent of the public per-IP forgot-password limit. In-memory SQLite and fake Redis.
 Run with dummy env, e.g.:  DATABASE_URL=sqlite:// REDIS_URL=redis://x CORS_ORIGINS=x ..."""
 import re
+from datetime import datetime, timedelta, timezone
 
 import fakeredis
 import pytest
@@ -43,7 +44,7 @@ def env(monkeypatch):
     monkeypatch.setattr(internal, "redis_client", fake)
     monkeypatch.setattr(settings, "institute_service_api_keys", KEY)
     monkeypatch.setattr(settings, "email_backend", "console")
-    monkeypatch.setattr("app.services.email.send_password_reset_email", lambda recipient_email, reset_url: sent.append((recipient_email, reset_url)))
+    monkeypatch.setattr("app.services.email.send_password_reset_email", lambda recipient_email, reset_url, setup=False: sent.append((recipient_email, reset_url, setup)))
     with TestClient(app) as c:
         yield c, session, fake, sent
 
@@ -75,7 +76,9 @@ def test_issues_a_reset_token_and_sends_the_link_without_returning_the_token(env
     assert r.status_code == 200, r.text
     assert set(r.json()) == {"student_id", "expires_at"}                       # the token is never returned
     (tok,) = tokens(session, "STU000104")
-    assert tok.token_type == "PASSWORD_RESET" and tok.used_at is None
+    assert tok.token_type == "PASSWORD_SETUP" and tok.used_at is None
+    assert timedelta(hours=23) < tok.expires_at - datetime.now(timezone.utc).replace(tzinfo=None) <= timedelta(hours=24)   # onboarding link: 24 h
+    assert sent[-1][2] is True
     assert sent and sent[-1][0] == "h@example.com" and re.search(re.escape(settings.frontend_reset_url) + r"\?token=[A-Za-z0-9_\-]+", sent[-1][1])
     assert tok.token_hash not in sent[-1][1]                                    # only the hash is stored
 

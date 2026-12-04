@@ -62,7 +62,8 @@ class BatchIn(BaseModel):
 
 def _out(s: Student) -> dict:
     return {"student_id": str(s.student_id), "first_name": s.first_name, "last_name": s.last_name,
-            "email": s.email, "phone": s.phone, "status": s.status}
+            "email": s.email, "phone": s.phone, "status": s.status,
+            "has_password": s.password_hash is not None}
 
 
 @router.post("/students/search")
@@ -152,5 +153,5 @@ def send_password_setup_link(student_id: str, db: Session = Depends(_db)):
         redis_client.expire(key, SETUP_LINK_WINDOW_SECONDS)
     if count > SETUP_LINK_LIMIT:
         raise HTTPException(status_code=429, detail="A setup link was already sent to this student 3 times in the last hour. Try again later.")
-    expires_at = issue_reset_link(db, s)
+    expires_at = issue_reset_link(db, s, setup=True)
     return {"student_id": student_id, "expires_at": expires_at.isoformat()}

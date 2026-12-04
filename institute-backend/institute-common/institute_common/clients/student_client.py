@@ -27,6 +27,7 @@ class StudentSummary:
     email: str | None = None
     phone: str | None = None
     status: str = "ACTIVE"
+    has_password: bool | None = None       # None: the Student service did not say
 
     def masked(self) -> dict:
         """Minimal disclosure used in match prompts (no email/phone)."""
@@ -70,7 +71,7 @@ class HttpStudentClient:
     @staticmethod
     def _s(d: dict) -> StudentSummary:
         return StudentSummary(d["student_id"], d["first_name"], d["last_name"], d.get("email"), d.get("phone"),
-                              d.get("status", "ACTIVE"))
+                              d.get("status", "ACTIVE"), d.get("has_password"))
 
     def search(self, *, email=None, phone=None):
         r = self._request("POST", "/students/search", json={"email": email, "phone": phone})

@@ -21,7 +21,7 @@ from app.schemas.auth import (
     ResetPasswordRequest,
 )
 from app.services.password import hash_password, verify_password
-from app.services.password_reset import issue_reset_link
+from app.services.password_reset import LINK_TYPES, issue_reset_link
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -246,7 +246,7 @@ def reset_password(
         db.query(PasswordSetupResetToken)
         .filter(
             PasswordSetupResetToken.token_hash == token_hash,
-            PasswordSetupResetToken.token_type == "PASSWORD_RESET",
+            PasswordSetupResetToken.token_type.in_(LINK_TYPES),
             PasswordSetupResetToken.used_at.is_(None),
         )
         .first()
@@ -291,7 +291,7 @@ def reset_password(
         db.query(PasswordSetupResetToken)
         .filter(
             PasswordSetupResetToken.student_id == student.student_id,
-            PasswordSetupResetToken.token_type == "PASSWORD_RESET",
+            PasswordSetupResetToken.token_type.in_(LINK_TYPES),
             PasswordSetupResetToken.used_at.is_(None),
             PasswordSetupResetToken.token_id != token.token_id,
         )

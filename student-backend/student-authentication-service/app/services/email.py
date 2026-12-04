@@ -14,29 +14,33 @@ def email_enabled() -> bool:
 def send_password_reset_email(
     recipient_email: str,
     reset_url: str,
+    setup: bool = False,
 ) -> None:
     if settings.email_backend == "console":
         # Development only (enforced in config): there is no email provider, so the link is written to the service log.
-        log.warning("[DEV EMAIL] password reset link for %s: %s", recipient_email, reset_url)
+        log.warning("[DEV EMAIL] password %s link for %s: %s", "setup" if setup else "reset", recipient_email, reset_url)
         return
 
     import resend
 
     resend.api_key = settings.resend_api_key
 
+    subject, intro, valid = (
+        ("Set your password", "Your institute has created your student account. Set your password to sign in.", "24 hours") if setup
+        else ("Reset your password", "We received a request to reset your password.", "30 minutes"))
     resend.Emails.send(
         {
             "from": settings.email_from,
             "to": [recipient_email],
-            "subject": "Reset your password",
+            "subject": subject,
             "html": f"""
                 <p>Hello,</p>
-                <p>We received a request to reset your password.</p>
+                <p>{intro}</p>
                 <p>
-                    <a href="{reset_url}">Reset your password</a>
+                    <a href="{reset_url}">{subject}</a>
                 </p>
-                <p>This link expires in 30 minutes.</p>
-                <p>If you did not request this, you can ignore this email.</p>
+                <p>This link expires in {valid}.</p>
+                <p>If you did not expect this, you can ignore this email.</p>
             """,
         }
     )

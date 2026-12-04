@@ -48,21 +48,6 @@ class NewStudent(Strict):
     email: EmailStr
     phone: str | None = Field(default=None, max_length=20)
 
-class BulkCSVRow(Strict):
-    first_name: str = Field(min_length=1, max_length=100)
-    last_name: str = Field(min_length=1, max_length=100)
-    email: EmailStr
-    phone: str | None = Field(default=None, max_length=20)
-    date_of_birth: str | None = None  # YYYY-MM-DD
-    class_level: str = Field(max_length=20)
-    academic_year: str = Field(max_length=20)
-    institute_name: str
-    batch_name: str | None = None
-
-class BulkEnrollIn(Strict):
-    students: list[BulkCSVRow]
-
-
 class BatchSubjectsIn(Strict):
     batch_id: UUID
     subject_ids: list[UUID] = Field(min_length=1, max_length=20)
@@ -249,6 +234,25 @@ def _chosen(db: Session, enrollment_ids: list[str]) -> dict[tuple[str, UUID], se
     return out
 
 
+def create_enrollment(db: Session, *, provider_id: UUID, branch_id: UUID, student_id: str, batches: list[tuple[UUID, list[UUID] | None]],
+                      class_level: str, academic_year: str, other: str | None, actor) -> Enrollment:
+    """The enrollment, its batch memberships (with the subjects chosen in each; None = all subjects), history events and academic
+    profile. Shared by the single enroll form and the bulk student import. The caller has validated everything and commits."""
+    e = Enrollment(enrollment_id=str(uuid4()), provider_id=provider_id, branch_id=branch_id, student_id=student_id, status="ACTIVE")
+    db.add(e)
+    db.flush()
+    for bid, subject_ids in batches:
+        link = EnrollmentBatch(enrollment_id=e.enrollment_id, batch_id=bid)
+        db.add(link)
+        db.flush()
+        _event(db, e, "BATCH_ADDED", actor, batch_id=bid)
+        if subject_ids is not None:
+            _set_subjects(db, e, link, subject_ids, actor)
+    _event(db, e, "ENROLLED", actor)
+    _set_profile(db, e, class_level, academic_year, other, actor)
+    return e
+
+
 def _check_subjects(db: Session, batch_id: UUID, subject_ids: list[UUID] | None) -> None:
     if subject_ids is None:
         return
@@ -323,20 +327,10 @@ def enroll(branch_id: UUID, body: EnrollIn, p: Principal = Depends(get_principal
                                              Enrollment.branch_id == branch_id, Enrollment.status == "ACTIVE"))
     if dup:
         raise api_error(409, "ALREADY_ENROLLED", "Student is already enrolled in this branch.")
-    e = Enrollment(enrollment_id=str(uuid4()), provider_id=br.provider_id, branch_id=branch_id,
-                   student_id=student.student_id, status="ACTIVE")
-    db.add(e)
-    db.flush()
-    for bid in batches:
-        link = EnrollmentBatch(enrollment_id=e.enrollment_id, batch_id=bid)
-        db.add(link)
-        db.flush()
-        _event(db, e, "BATCH_ADDED", p.staff_id, batch_id=bid)
-        if bid in chosen:
-            _set_subjects(db, e, link, chosen[bid], p.staff_id)
-    _event(db, e, "ENROLLED", p.staff_id)
     ac = body.academic
-    _set_profile(db, e, ac.class_level, ac.academic_year, ac.other_class_description, p.staff_id)
+    e = create_enrollment(db, provider_id=br.provider_id, branch_id=branch_id, student_id=student.student_id,
+                          batches=[(bid, chosen.get(bid)) for bid in batches], class_level=ac.class_level,
+                          academic_year=ac.academic_year, other=ac.other_class_description, actor=p.staff_id)
     db.commit()
     request_sync()
     details = {"academic": {"class_level": ac.class_level, "academic_year": ac.academic_year}}
@@ -777,114 +771,3 @@ def approve_transfer(transfer_id: UUID, body: DecisionIn, p: Principal = Depends
 @router.post("/transfers/{transfer_id}/reject", response_model=TransferOut)
 def reject_transfer(transfer_id: UUID, body: DecisionIn, p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
     return _decide(db, p, transfer_id, False, body.note)
-
-@router.post("/enrollments/bulk-upload", status_code=200)
-def bulk_enroll_from_csv(
-    body: BulkEnrollIn,
-    p: Principal = Depends(get_principal),
-    db: Session = Depends(get_db),
-    sc: StudentClient = Depends(get_student_client)
-):
-    results = {"success": 0, "failed": 0, "errors": []}
-
-    for row in body.students:
-        try:
-            # 1. CLEAN THE INPUTS (Remove spaces, force lowercase for comparison)
-            clean_institute = row.institute_name.strip().lower()
-            clean_batch = row.batch_name.strip().lower() if row.batch_name else None
-            clean_email = row.email.strip().lower()
-
-            # 2. Resolve Institute (Provider) using func.trim and func.lower
-            provider = db.scalar(select(Provider).where(
-                func.trim(func.lower(Provider.name)) == clean_institute
-            ))
-            if not provider:
-                raise ValueError(f"Institute '{row.institute_name}' not found.")
-
-            # 3. Resolve Branch and Batch
-            batch = None
-            branch_id = None
-            
-            if clean_batch:
-                # Find the batch within this provider's branches
-                batch = db.scalar(
-                    select(Batch)
-                    .join(Branch, Branch.branch_id == Batch.branch_id)
-                    .where(
-                        Branch.provider_id == provider.provider_id,
-                        func.trim(func.lower(Batch.name)) == clean_batch
-                    )
-                )
-                if not batch:
-                    raise ValueError(f"Batch '{row.batch_name}' not found in {provider.name}.")
-                branch_id = batch.branch_id
-            else:
-                # Fallback to the first branch if no batch is specified
-                branch = db.scalar(select(Branch).where(Branch.provider_id == provider.provider_id))
-                if not branch:
-                    raise ValueError(f"No branches found for institute '{provider.name}'.")
-                branch_id = branch.branch_id
-
-            # Security check for this specific branch
-            p.require(db, "enrollment.manage", provider_id=provider.provider_id, branch_id=branch_id)
-
-            # 4. Find or Create Student via the Student Microservice (StudentClient)
-            email_hits = _students(sc, sc.search, email=clean_email)
-            if email_hits:
-                student = email_hits[0]
-            else:
-                key = hashlib.sha256(f"{provider.provider_id}:{clean_email}".encode()).hexdigest()
-                student = _students(sc, sc.create, 
-                                    first_name=row.first_name.strip(), 
-                                    last_name=row.last_name.strip(), 
-                                    email=clean_email, 
-                                    phone=row.phone.strip() if row.phone else None, 
-                                    idempotency_key=key)
-
-            # 5. Check for duplicate enrollment
-            dup = db.scalar(select(Enrollment).where(
-                Enrollment.student_id == student.student_id,
-                Enrollment.branch_id == branch_id, 
-                Enrollment.status == "ACTIVE"
-            ))
-            if dup:
-                raise ValueError(f"Student {clean_email} is already enrolled in this branch.")
-
-            # 6. Create Enrollment
-            e = Enrollment(
-                enrollment_id=str(uuid4()), 
-                provider_id=provider.provider_id, 
-                branch_id=branch_id,
-                student_id=student.student_id, 
-                status="ACTIVE"
-            )
-            db.add(e)
-            db.flush() # Flush to get the enrollment_id
-
-            # 7. Add Batch (if specified)
-            if batch:
-                db.add(EnrollmentBatch(enrollment_id=e.enrollment_id, batch_id=batch.batch_id))
-                _event(db, e, "BATCH_ADDED", p.staff_id, batch_id=batch.batch_id)
-
-            # 8. Set Academic Profile
-            _set_profile(db, e, row.class_level, row.academic_year, None, p.staff_id)
-            
-            # 9. Log Event and Audit
-            _event(db, e, "ENROLLED", p.staff_id)
-            audit.record(db, "enrollment.bulk_create", "SUCCESS", actor=p.staff_id, target_type="enrollment", 
-                         target_id=e.enrollment_id, provider_id=provider.provider_id, branch_id=branch_id, ip=p.ip)
-
-            db.commit()
-            results["success"] += 1
-
-        except StudentServiceError as exc:
-            db.rollback()
-            results["failed"] += 1
-            results["errors"].append(f"{row.email}: Student Service error - {str(exc)}")
-        except Exception as exc:
-            db.rollback()
-            results["failed"] += 1
-            results["errors"].append(f"{row.email}: {str(exc)}")
-
-    request_sync()
-    return results

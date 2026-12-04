@@ -7,6 +7,7 @@ import { type Academic, type AcademicForm, EMPTY_ACADEMIC, academicBody, academi
 import NeedBranch from "../components/NeedBranch";
 import { isValidEmail, isValidPhone } from "../auth/validation";
 import { StudentDirectory } from "../components/students";
+import { StudentImportDialog } from "../components/studentImport";
 import { Alert, Button, ConfirmDialog, DataTable, EmptyState, Field, Modal, PageHeader, Pagination, SelectField, Spinner, StatusBadge, Tabs, TextAreaField } from "../components/ui";
 import { useAction, useApi, useReference } from "../hooks/useApi";
 import { ApiError, api, type Page } from "../services/api";
@@ -45,6 +46,7 @@ function Inner({ providerId, branchId }: { providerId: string; branchId: string 
   const { can } = useAuth();
   const [page, setPage] = useState(1);
   const [enrolling, setEnrolling] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [moving, setMoving] = useState<Enrollment | null>(null);
   const [managing, setManaging] = useState<Enrollment | null>(null);
   const list = useApi<Page<Enrollment>>(`/api/v1/branches/${branchId}/enrollments?page=${page}&page_size=25`);
@@ -57,7 +59,7 @@ function Inner({ providerId, branchId }: { providerId: string; branchId: string 
   const decide = useAction();
   return (
     <>
-      <PageHeader subtitle="Enroll students into this branch and its batches; one global student identity across providers." actions={<Button onClick={() => setEnrolling(true)}>Enroll student</Button>} />
+      <PageHeader subtitle="Enroll students into this branch and its batches; one global student identity across providers." actions={<div className="row"><Button variant="secondary" onClick={() => setImporting(true)}>Bulk upload</Button><Button onClick={() => setEnrolling(true)}>Enroll student</Button></div>} />
       <div className="stack">
         {(transfers.data?.items.length ?? 0) > 0 && (
           <Alert kind="warn">
@@ -93,6 +95,7 @@ function Inner({ providerId, branchId }: { providerId: string; branchId: string 
         )}
       </div>
       {enrolling && <EnrollDialog branchId={branchId} batches={batches.data?.items ?? []} onClose={() => setEnrolling(false)} onDone={() => { setEnrolling(false); list.reload(); }} />}
+      {importing && <StudentImportDialog providerId={providerId} branchId={branchId} onClose={() => setImporting(false)} onDone={() => { setImporting(false); list.reload(); }} />}
       {managing && <ManageDialog enrollment={managing} batches={batches.data?.items ?? []} onClose={() => setManaging(null)} onChanged={() => { list.reload(); }} />}
       {moving && <TransferDialog enrollment={moving} providerId={providerId} currentBranch={branchId} onClose={() => setMoving(null)} onDone={() => { setMoving(null); transfers.reload(); }} />}
     </>
@@ -100,11 +103,7 @@ function Inner({ providerId, branchId }: { providerId: string; branchId: string 
 }
 
 function EnrollDialog({ branchId, batches, onClose, onDone }: { branchId: string; batches: Batch[]; onClose: () => void; onDone: () => void }) {
-  const [mode, setMode] = useState<"search" | "new" | "csv">("search");
-  
-  // CSV specific state
-  const [csvFile, setCsvFile] = useState<File | null>(null);
-  const [csvResult, setCsvResult] = useState<{ success: number; failed: number; errors: string[] } | null>(null);
+  const [mode, setMode] = useState<"search" | "new">("search");
 
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -138,40 +137,7 @@ function EnrollDialog({ branchId, batches, onClose, onDone }: { branchId: string
 
   const doEnroll = () => submit.run(async () => {
     setConflict("");
-    setCsvResult(null);
 
-    // --- BULK CSV UPLOAD LOGIC ---
-    if (mode === "csv") {
-      if (!csvFile) return;
-
-      const text = await csvFile.text();
-      const rows = text.split("\n").filter(r => r.trim() !== "");
-      const headers = rows[0].split(",").map(h => h.trim());
-      
-      const students = rows.slice(1).map(row => {
-        const values = row.split(",").map(v => v.trim());
-        // const obj: any = {};
-        const obj: Record<string, string | null> = {};
-        headers.forEach((h, i) => obj[h] = values[i] || null);
-        return obj;
-      });
-
-      try {
-        const res = await api<{ success: number; failed: number; errors: string[] }>(`/api/v1/enrollments/bulk-upload`, {
-          method: "POST",
-          body: { students }
-        });
-        
-        setCsvResult(res);
-        if (res.failed === 0) {
-          onDone();
-        }
-      } catch {
-        setConflict("Bulk upload failed entirely. Check server logs.");
-      }
-      return;
-    }
-    // -----------------------------
 
     if (Object.keys(academicErrors(ac, true)).length) { setShowErrors(true); return; }
     try {
@@ -199,7 +165,6 @@ function EnrollDialog({ branchId, batches, onClose, onDone }: { branchId: string
       <div className="tabs">
         <button aria-selected={mode === "search"} onClick={() => setMode("search")}>Existing student</button>
         <button aria-selected={mode === "new"} onClick={() => setMode("new")}>New student</button>
-        <button aria-selected={mode === "csv"} onClick={() => setMode("csv")}>Bulk CSV Upload</button>
       </div>
 
       {mode === "search" && (
@@ -244,64 +209,29 @@ function EnrollDialog({ branchId, batches, onClose, onDone }: { branchId: string
         </>
       )}
 
-      {mode === "csv" && (
-        <div className="stack">
-          <p className="muted small">
-            Upload a CSV with columns: <br/>
-            <code>first_name, last_name, email, phone, date_of_birth, class_level, academic_year, institute_name, batch_name</code>
-          </p>
-          <Field 
-            label="CSV File" 
-            type="file" 
-            accept=".csv" 
-            onChange={(e) => setCsvFile(e.target.files?.[0] || null)} 
-          />
-          
-          {csvResult && (
-            <Alert kind={csvResult.failed > 0 ? "warn" : "success"}>
-              <strong>{csvResult.success} students enrolled successfully.</strong>
-              {csvResult.failed > 0 && (
-                <div style={{ marginTop: 8 }}>
-                  <p>{csvResult.failed} failed:</p>
-                  <ul style={{ maxHeight: 100, overflowY: 'auto', paddingLeft: 20 }}>
-                    {csvResult.errors.map((err, i) => <li key={i}>{err}</li>)}
-                  </ul>
-                </div>
-              )}
-            </Alert>
-          )}
+      <h3 style={{ marginTop: "var(--space-4)" }}>Batches</h3>
+      {batches.filter((b) => b.status === "ACTIVE").map((b) => (
+        <div key={b.batch_id}>
+          <label className="row"><input type="checkbox" checked={batchIds.includes(b.batch_id)} onChange={() => toggle(b.batch_id)} />{b.name}</label>
+          {batchIds.includes(b.batch_id) && <SubjectPicker batch={b} value={chosen[b.batch_id] ?? null} onChange={(v) => setChosen((c) => ({ ...c, [b.batch_id]: v }))} />}
         </div>
+      ))}
+      <h3 style={{ marginTop: "var(--space-4)" }}>Class and academic year</h3>
+      {suggestion.kind === "conflict" && !acTouched && (
+        <Alert kind="warn">The selected batches suggest different classes ({suggestion.labels.join("; ")}). Choose this student's class and academic year.</Alert>
       )}
-
-      {/* Only show Batches and Academic fields if NOT in CSV mode */}
-      {mode !== "csv" && (
-        <>
-          <h3 style={{ marginTop: "var(--space-4)" }}>Batches</h3>
-          {batches.filter((b) => b.status === "ACTIVE").map((b) => (
-            <div key={b.batch_id}>
-              <label className="row"><input type="checkbox" checked={batchIds.includes(b.batch_id)} onChange={() => toggle(b.batch_id)} />{b.name}</label>
-              {batchIds.includes(b.batch_id) && <SubjectPicker batch={b} value={chosen[b.batch_id] ?? null} onChange={(v) => setChosen((c) => ({ ...c, [b.batch_id]: v }))} />}
-            </div>
-          ))}
-          <h3 style={{ marginTop: "var(--space-4)" }}>Class and academic year</h3>
-          {suggestion.kind === "conflict" && !acTouched && (
-            <Alert kind="warn">The selected batches suggest different classes ({suggestion.labels.join("; ")}). Choose this student's class and academic year.</Alert>
-          )}
-          {suggestion.kind === "one" && !acTouched && <p className="muted small">Prefilled from the batch defaults ({suggestion.labels[0]}). Change them if this student differs.</p>}
-          <AcademicFields value={ac} required showErrors={showErrors} onChange={(v) => { setAc(v); setAcTouched(true); }} />
-        </>
-      )}
+      {suggestion.kind === "one" && !acTouched && <p className="muted small">Prefilled from the batch defaults ({suggestion.labels[0]}). Change them if this student differs.</p>}
+      <AcademicFields value={ac} required showErrors={showErrors} onChange={(v) => { setAc(v); setAcTouched(true); }} />
 
       {submit.error && <Alert kind="error">{submit.error}</Alert>}
       <div style={{ height: "var(--space-3)" }} />
       
       <Button busy={submit.busy} onClick={() => void doEnroll()}
         disabled={
-          mode === "search" ? !picked : 
-          mode === "csv" ? !csvFile : 
+          mode === "search" ? !picked :
           !(nf.first_name && nf.last_name && isValidEmail(nf.email) && (!nf.phone || isValidPhone(nf.phone)))
         }>
-        {mode === "csv" ? "Upload CSV" : "Enroll"}
+        Enroll
       </Button>
     </Modal>
   );

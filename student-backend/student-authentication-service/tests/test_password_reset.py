@@ -52,7 +52,7 @@ def env(monkeypatch):
     sent: list[tuple[str, str]] = []
     monkeypatch.setattr(settings, "email_backend", "console")
     # the link is sent by app.services.password_reset.issue_reset_link, which resolves the sender from app.services.email at call time
-    monkeypatch.setattr("app.services.email.send_password_reset_email", lambda recipient_email, reset_url: sent.append((recipient_email, reset_url)))
+    monkeypatch.setattr("app.services.email.send_password_reset_email", lambda recipient_email, reset_url, setup=False: sent.append((recipient_email, reset_url, setup)))
     db = Session()
     db.add(Student(student_id="STU000001", first_name="Asha", last_name="Rao", email="asha@example.com",
                    password_hash=hash_password("Old-password-123"), status="ACTIVE"))
@@ -126,3 +126,14 @@ def test_console_backend_is_refused_outside_dev():
         Settings(_env_file=None, app_env="prod", email_backend="console", **base)
     assert Settings(_env_file=None, app_env="dev", email_backend="console", **base).email_backend == "console"
     assert email_service.email_enabled() in (True, False)
+
+
+def test_an_onboarding_setup_link_sets_the_password_too(env):
+    from app.services.password_reset import issue_reset_link
+    client, Session, sent = env
+    db = Session()
+    issue_reset_link(db, db.get(Student, "STU000001"), setup=True)
+    assert db.scalar(select(PasswordSetupResetToken)).token_type == "PASSWORD_SETUP"
+    assert client.post("/auth/reset-password", json={"token": _token(sent), "new_password": "New-password-456"}).status_code == 200
+    db.expire_all()
+    assert verify_password("New-password-456", db.get(Student, "STU000001").password_hash)

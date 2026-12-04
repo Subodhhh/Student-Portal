@@ -78,7 +78,7 @@ def state(url):
 def test_upgrade_and_downgrade_work_with_an_empty_session_search_path(empty_path_db):
     before = state(empty_path_db)
     assert before["search_path"] == '""' and before["table"] is None          # the contaminated starting point
-    up = alembic(empty_path_db, "upgrade", "head")
+    up = alembic(empty_path_db, "upgrade", "0005_enrollment_list_indexes")
     assert up.returncode == 0, up.stderr[-2000:]
     after = state(empty_path_db)
     assert after["head"] == "0005_enrollment_list_indexes" and after["table"] == "public.enrollment_batch_subjects"
@@ -91,7 +91,7 @@ def test_upgrade_and_downgrade_work_with_an_empty_session_search_path(empty_path
     final = state(empty_path_db)
     assert final["head"] == "0002_enrollment_student_identity" and final["table"] is None and final["profiles"] is None
     assert final["rows"] == before["rows"]                                    # the downgrade drops only the new tables
-    again = alembic(empty_path_db, "upgrade", "head")                         # and the chain re-applies cleanly
+    again = alembic(empty_path_db, "upgrade", "0005_enrollment_list_indexes")                         # and the chain re-applies cleanly
     assert again.returncode == 0, again.stderr[-2000:]
     assert state(empty_path_db)["profiles"] == "public.enrollment_academic_profiles"
 

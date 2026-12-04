@@ -284,7 +284,14 @@ NEW_ROUTES = {
     ("GET", f"{API}/paper-versions/{{pv_id}}/answer-key"),                        # answer key PDF, separately authorized
     ("PATCH", f"{API}/enrollments/{{enrollment_id}}/academic-profile"),          # Class / Academic Year per enrollment
     ("POST", f"{API}/enrollments/{{enrollment_id}}/password-setup-link"),         # staff-initiated password setup link
-    ("POST", f"{API}/enrollments/bulk-upload"),                                   # enroll a list of students (enrollment.manage per row's branch)
+    ("GET", f"{API}/student-imports/template"),                                    # bulk student upload: template, then
+    ("POST", f"{API}/student-imports"),                                            # check the file (preview, nothing is created)
+    ("GET", f"{API}/student-imports/{{job_id}}"),
+    ("GET", f"{API}/student-imports/{{job_id}}/rows"),
+    ("GET", f"{API}/student-imports/{{job_id}}/report.csv"),
+    ("POST", f"{API}/student-imports/{{job_id}}/confirm"),
+    ("POST", f"{API}/student-imports/{{job_id}}/run"),                              # enroll the next rows of a confirmed import
+    ("POST", f"{API}/student-imports/{{job_id}}/resend-links"),                     # setup links again (failed e-mails, no password yet)
     ("POST", f"{API}/paper-versions/{{pv_id}}/revisions"),
     ("POST", f"{API}/paper-versions/{{pv_id}}/recognition-preview"),               # live preview of a correction (nothing stored)
     ("POST", f"{API}/branches/{{branch_id}}/subjects/{{subject_id}}/recognition-preview"),   # live preview in the import Review
@@ -339,6 +346,7 @@ NEW_ROUTES = {
     ("GET", f"{API}/review-drafts/{{draft_id}}"), ("PATCH", f"{API}/review-drafts/{{draft_id}}"),
     ("POST", f"{API}/review-drafts/{{draft_id}}/import"), ("POST", f"{API}/review-drafts/{{draft_id}}/discard"),
     ("GET", f"{API}/question-images/{{asset_id}}"),                                # pictures of questions and options (provider-scoped)
+    ("POST", f"{API}/question-images"),                                            # upload one picture for a question being added in the bank
     # canonical question taxonomy (paper service): provider-scoped chapters/topics/subtopics, aliases and matching
     ("GET", f"{API}/question-taxonomy/nodes"), ("POST", f"{API}/question-taxonomy/nodes"), ("PATCH", f"{API}/question-taxonomy/nodes/{{node_id}}"),
     ("POST", f"{API}/question-taxonomy/nodes/{{node_id}}/aliases"), ("GET", f"{API}/question-taxonomy/match"),
