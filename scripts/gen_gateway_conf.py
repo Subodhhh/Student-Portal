@@ -62,7 +62,8 @@ def render() -> str:
             "",
             "    proxy_set_header Host $host;", "    proxy_set_header X-Real-IP $remote_addr;", "    proxy_set_header X-Forwarded-For $remote_addr;",
             "    proxy_set_header X-Forwarded-Proto $scheme;", "    proxy_connect_timeout 3s;", "    proxy_read_timeout 30s;", "",
-            "    add_header X-Content-Type-Options nosniff always;", "    add_header X-Frame-Options DENY always;", "",
+            "    add_header X-Content-Type-Options nosniff always;", "    add_header X-Frame-Options DENY always;",
+            "    add_header Referrer-Policy no-referrer always;", "    server_tokens off;", "",
             "    location = /health { default_type application/json; return 200 '{\"status\":\"ok\",\"service\":\"institute-gateway\"}'; }",
             "    # Service-to-service APIs are never reachable from outside.",
             "    location ^~ /internal/ { return 404; }", ""]
