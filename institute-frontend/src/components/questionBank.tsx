@@ -316,14 +316,16 @@ export function TypedAnswerView({ v }: { v: QuestionVersion }) {
   );
 }
 
+type PicKey = "stem" | "a" | "b" | "c" | "d";
 type ContentFields = {
+  images: Record<PicKey, string | null>;                                                         // picture asset ids (Add question only)
   question_type: QuestionType; stem: string; option_a: string; option_b: string; option_c: string; option_d: string; correct_option: string;
   marks_positive: string; marks_negative: string; explanation: string;
   msq: { text: string; image: string | null }[]; msq_correct: string[];                       // MSQ: options A.. and the correct ones
   nat_answer: string; nat_kind: "EXACT" | "ABS" | "RANGE"; nat_amount: string; nat_min: string; nat_max: string;   // NAT
   nat_format: "INTEGER" | "DECIMAL"; nat_decimals: string; nat_unit: string;
 };
-const EMPTY_CONTENT: ContentFields = { question_type: "MCQ_SINGLE", stem: "", option_a: "", option_b: "", option_c: "", option_d: "", correct_option: "A",
+const EMPTY_CONTENT: ContentFields = { images: { stem: null, a: null, b: null, c: null, d: null }, question_type: "MCQ_SINGLE", stem: "", option_a: "", option_b: "", option_c: "", option_d: "", correct_option: "A",
   marks_positive: "", marks_negative: "", explanation: "", msq: [0, 1, 2, 3].map(() => ({ text: "", image: null })), msq_correct: [],
   nat_answer: "", nat_kind: "EXACT", nat_amount: "", nat_min: "", nat_max: "", nat_format: "DECIMAL", nat_decimals: "2", nat_unit: "" };
 
@@ -342,6 +344,36 @@ function fromVersion(v: QuestionVersion): ContentFields {
       nat_max: k?.tolerance.max ?? "" });
   }
   return c;
+}
+
+const MAX_PICTURE_BYTES = 5 * 1024 * 1024;       // the server's limit, checked again there
+
+/** Pick a picture; it is uploaded at once and the field then holds its asset id. */
+function PictureInput({ label, assetId, upload, onChange }: { label: string; assetId: string | null; upload: (file: File) => Promise<string>; onChange: (id: string | null) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const pick = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > MAX_PICTURE_BYTES) { setProblem("The picture is larger than 5 MB; use a smaller one."); return; }
+    setBusy(true); setProblem("");
+    try { onChange(await upload(file)); } catch (e) { setProblem(e instanceof Error ? e.message : "The picture could not be uploaded."); } finally { setBusy(false); }
+  };
+  return (
+    <div className="small">
+      {assetId ? (
+        <>
+          <QuestionPicture assetId={assetId} alt={`${label} picture`} />
+          <Button small variant="secondary" onClick={() => onChange(null)}>Remove picture</Button>
+        </>
+      ) : (
+        <label>Picture for {label} (PNG, JPEG, GIF or WebP, up to 5 MB){" "}
+          <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" disabled={busy}
+            onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; void pick(file); }} /></label>
+      )}
+      {busy && <span className="muted"> Uploading…</span>}
+      {problem && <div className="err">{problem}</div>}
+    </div>
+  );
 }
 
 /** Why a NAT's answer fields cannot be saved yet ({field: message}); empty when they can. Mirrors the server's rulebook. */
@@ -372,7 +404,10 @@ function natProblems(c: ContentFields): Record<string, string> {
   return out;
 }
 
-function ContentFieldsForm({ value, onChange, typeLocked }: { value: ContentFields; onChange: (v: ContentFields) => void; typeLocked?: boolean }) {
+function ContentFieldsForm({ value, onChange, typeLocked, upload }: { value: ContentFields; onChange: (v: ContentFields) => void; typeLocked?: boolean;
+  upload?: (file: File) => Promise<string> }) {   // upload: pictures can be added (a new question; a new version keeps its question's pictures)
+  const setImage = (k: PicKey) => (id: string | null) => onChange({ ...value, images: { ...value.images, [k]: id },
+    ...(id && k !== "stem" ? { [`option_${k}`]: "" } : {}) });                                 // an option has its text or its picture, never both
   const set = (k: keyof ContentFields) => (e: { target: { value: string } }) => onChange({ ...value, [k]: e.target.value });
   const type = value.question_type;
   const nat = type === "NUMERICAL" ? natProblems(value) : {};
@@ -396,10 +431,19 @@ function ContentFieldsForm({ value, onChange, typeLocked }: { value: ContentFiel
           </div>
         </fieldset>
       )}
-      <TextAreaField label="Question" value={value.stem} onChange={set("stem")} required />
+      <TextAreaField label="Question" value={value.stem} onChange={set("stem")} required={!value.images.stem} />
+      {upload && <PictureInput label="the question" assetId={value.images.stem} upload={upload} onChange={setImage("stem")} />}
       {type === "MCQ_SINGLE" && (
         <div className="grid cols-2">
-          {(["option_a", "option_b", "option_c", "option_d"] as const).map((k) => <Field key={k} label={`Option ${k.slice(-1).toUpperCase()}`} value={value[k]} onChange={set(k)} required />)}
+          {(["option_a", "option_b", "option_c", "option_d"] as const).map((k) => {
+            const pic = k.slice(-1) as PicKey;
+            return (
+              <div key={k}>
+                <Field label={`Option ${pic.toUpperCase()}`} value={value[k]} onChange={set(k)} required={!value.images[pic]} disabled={!!value.images[pic]} />
+                {upload && <PictureInput label={`option ${pic.toUpperCase()}`} assetId={value.images[pic]} upload={upload} onChange={setImage(pic)} />}
+              </div>
+            );
+          })}
         </div>
       )}
       {type === "MCQ_MULTI" && (
@@ -412,8 +456,14 @@ function ContentFieldsForm({ value, onChange, typeLocked }: { value: ContentFiel
                 <div key={id} className="row">
                   <label className="row checkbox-field"><input type="checkbox" checked={value.msq_correct.includes(id)} onChange={() => toggle(id)}
                     aria-label={`Option ${id} is correct`} /> Correct</label>
-                  {o.image ? <span className="small">Option {id}: <QuestionPicture assetId={o.image} alt={`Option ${id} picture`} /></span>
-                    : <Field label={`Option ${id}`} value={o.text} onChange={(e) => setOption(i, e.target.value)} required />}
+                  {o.image && !upload ? <span className="small">Option {id}: <QuestionPicture assetId={o.image} alt={`Option ${id} picture`} /></span>
+                    : (
+                      <div>
+                        <Field label={`Option ${id}`} value={o.text} onChange={(e) => setOption(i, e.target.value)} required={!o.image} disabled={!!o.image} />
+                        {upload && <PictureInput label={`option ${id}`} assetId={o.image} upload={upload}
+                          onChange={(img) => onChange({ ...value, msq: value.msq.map((x, j) => (j === i ? { text: "", image: img } : x)) })} />}
+                      </div>
+                    )}
                 </div>
               );
             })}
@@ -466,15 +516,17 @@ const MARK = /^\d{1,4}(\.\d{1,2})?$/;
 const marksReady = (c: ContentFields) => (!c.marks_positive.trim() && (c.question_type === "MCQ_MULTI" || !c.marks_negative.trim()))
   || (MARK.test(c.marks_positive.trim()) && Number(c.marks_positive) > 0
     && (c.question_type === "MCQ_MULTI" || !c.marks_negative.trim() || MARK.test(c.marks_negative.trim())));
-const contentReady = (c: ContentFields) => (c.stem.trim().length >= 3 || (c.question_type !== "MCQ_SINGLE" && !!c.stem.trim())) && marksReady(c) && (
-  c.question_type === "MCQ_SINGLE" ? [c.option_a, c.option_b, c.option_c, c.option_d].every((o) => o.trim())
+const contentReady = (c: ContentFields) => (c.stem.trim().length >= 3 || !!c.images.stem || (c.question_type !== "MCQ_SINGLE" && !!c.stem.trim())) && marksReady(c) && (
+  c.question_type === "MCQ_SINGLE" ? ([["a", c.option_a], ["b", c.option_b], ["c", c.option_c], ["d", c.option_d]] as const).every(([k, o]) => !!o.trim() !== !!c.images[k])
     : c.question_type === "MCQ_MULTI" ? c.msq.length >= 2 && c.msq.every((o) => o.text.trim() || o.image) && c.msq_correct.length > 0
       : Object.keys(natProblems(c)).length === 0);
 const contentBody = (c: ContentFields) => {
-  const common = { stem: c.stem, explanation: c.explanation.trim() || null, marks_positive: c.marks_positive.trim() || null };
+  const common = { stem: c.stem, explanation: c.explanation.trim() || null, marks_positive: c.marks_positive.trim() || null,
+    ...(c.images.stem ? { stem_image_id: c.images.stem } : {}) };
   if (c.question_type === "MCQ_SINGLE") {
     return { ...common, option_a: c.option_a, option_b: c.option_b, option_c: c.option_c, option_d: c.option_d, correct_option: c.correct_option,
-      marks_negative: c.marks_negative.trim() || null };
+      marks_negative: c.marks_negative.trim() || null,
+      ...Object.fromEntries((["a", "b", "c", "d"] as const).filter((k) => c.images[k]).map((k) => [`option_${k}_image_id`, c.images[k]])) };
   }
   if (c.question_type === "MCQ_MULTI") {
     return { ...common, question_type: c.question_type, marks_negative: common.marks_positive ? "0" : null,
@@ -520,6 +572,14 @@ export function AddQuestion({ scope, branchId, providerId, onClose, onDone }: { 
   const [k, setK] = useState<ClassFields>({ exam_type: "", target_class: "", chapter: "", topic: "", subtopic: "", difficulty: "", pattern: "SINGLE_CORRECT", subtype: "" });
   const [c, setC] = useState<ContentFields>(EMPTY_CONTENT);
   const { busy, error, run } = useAction();
+  const where = scope === "GLOBAL" ? {} : providerWide && mayAddProviderWide ? { provider_id: providerId } : { branch_id: target };
+  // a picture belongs to the institute (or the platform) the question is for, so the server checks the same place and subject
+  const upload = async (file: File) => {
+    const form = new FormData();
+    form.set("file", file); form.set("scope", scope); form.set("subject_id", subjectId);
+    Object.entries(where).forEach(([k, v]) => { if (v) form.set(k, v); });
+    return (await api<{ asset_id: string }>("/api/v1/question-images", { method: "POST", form })).asset_id;
+  };
   return (
     <Modal title={scope === "GLOBAL" ? "Add a platform question" : "Add a question"} onClose={onClose}>
       {error && <Alert kind="error">{error}</Alert>}
@@ -535,11 +595,10 @@ export function AddQuestion({ scope, branchId, providerId, onClose, onDone }: { 
       </SelectField>
       <ClassificationFields value={k} onChange={setK} facets={facets.data ?? undefined}
         place={subjectId && (scope === "GLOBAL" || providerId) ? { providerId: scope === "GLOBAL" ? null : providerId!, subjectId, source: "QUESTION" } : undefined} />
-      <ContentFieldsForm value={c} onChange={setC} />
+      <ContentFieldsForm value={c} onChange={setC} upload={subjectId && (scope === "GLOBAL" || (providerWide && mayAddProviderWide) || target) ? upload : undefined} />
       <div className="modal-actions">
         <Button variant="secondary" onClick={onClose}>Cancel</Button>
         <Button busy={busy} disabled={!subjectId || !contentReady(c)} onClick={() => void run(async () => {
-          const where = scope === "GLOBAL" ? {} : providerWide && mayAddProviderWide ? { provider_id: providerId } : { branch_id: target };
           await api("/api/v1/questions", { method: "POST", body: { scope, ...where, subject_id: subjectId, ...nullIfEmpty(k), pattern: k.pattern, ...contentBody(c) } });
           onDone();
         })}>Add question</Button>

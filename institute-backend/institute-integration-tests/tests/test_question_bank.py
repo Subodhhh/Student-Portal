@@ -269,3 +269,71 @@ def test_marks_are_decimal_safe(client, world, bank, login):
     q = create(client, login, bank["pa1"], q_body(bank["phy"], branch_id=str(world["p1b1"]), marks_negative="0"))
     item = client.get(f"{API}/questions/{q}", headers=login(bank["pa1"])).json()["question"]
     assert Decimal(item["latest"]["marks_negative"]) == 0
+
+
+def _png_upload(client, login, code, color, **form):
+    from tests.test_question_images import png
+    return client.post(f"{API}/question-images", data=form, files={"file": (f"{color}.png", png(color), "image/png")}, headers=login(code))
+
+
+def test_question_can_be_added_with_pictures(client, world, bank, login):
+    from tests.test_question_images import png
+    branch = {"branch_id": str(world["p1b1"]), "subject_id": str(bank["phy"])}
+    h = login(bank["pa1"])
+    ups = [client.post(f"{API}/question-images", data=branch, files={"file": (f"{c}.png", png(c), "image/png")}, headers=h)
+           for c in ("red", "blue")]
+    assert all(u.status_code == 201 for u in ups), [u.text for u in ups]
+    stem_id, opt_id = (u.json()["asset_id"] for u in ups)
+
+    # picture-only question, one picture option; the other options keep their text
+    body = q_body(bank["phy"], branch_id=str(world["p1b1"]), stem="", option_b="", stem_image_id=stem_id, option_b_image_id=opt_id)
+    r = client.post(f"{API}/questions", json=body, headers=h)
+    assert r.status_code == 201, r.text
+    assert r.json()["stem_image_id"] == stem_id and r.json()["option_b_image_id"] == opt_id
+
+    def code(**over):
+        return client.post(f"{API}/questions", json=q_body(bank["phy"], branch_id=str(world["p1b1"]), **over), headers=h).json()["detail"]["code"]
+    assert code(option_b="Joule", option_b_image_id=opt_id) == "OPTION_TEXT_AND_PICTURE"
+    assert code(option_c="") == "OPTION_EMPTY"
+    assert code(stem="ab") == "QUESTION_TOO_SHORT"
+    junk = client.post(f"{API}/question-images", data=branch, files={"file": ("x.png", b"not an image", "image/png")}, headers=h)
+    assert junk.status_code == 422 and junk.json()["detail"]["code"] == "BAD_IMAGE"
+
+
+def test_question_pictures_stay_within_their_owner(client, world, bank, login):
+    branch = {"branch_id": str(world["p1b1"]), "subject_id": str(bank["phy"])}
+    stem_id = _png_upload(client, login, bank["pa1"], "red", **branch).json()["asset_id"]
+    # another institute: cannot upload to this branch nor use this institute's picture
+    assert _png_upload(client, login, bank["pa2"], "red", **branch).status_code == 403
+    foreign = q_body(bank["phy"], branch_id=str(world["p2b1"]), stem="", stem_image_id=stem_id)
+    assert client.post(f"{API}/questions", json=foreign, headers=login(bank["pa2"])).json()["detail"]["code"] == "PICTURE_NOT_ALLOWED"
+    # platform questions use platform pictures only
+    glob = q_body(bank["phy"], scope="GLOBAL", stem="", stem_image_id=stem_id)
+    assert client.post(f"{API}/questions", json=glob, headers=login(bank["sa"])).json()["detail"]["code"] == "PICTURE_NOT_ALLOWED"
+    assert _png_upload(client, login, bank["sa"], "green", scope="GLOBAL").status_code == 201
+    assert _png_upload(client, login, bank["pa1"], "green", scope="GLOBAL").status_code == 403
+
+
+def test_msq_option_picture_is_linked_and_checked(client, world, bank, login, db_factory):
+    from uuid import uuid4
+    from tests.test_question_images import png
+    h = login(bank["pa1"])
+    up = client.post(f"{API}/question-images", data={"branch_id": str(world["p1b1"]), "subject_id": str(bank["phy"])},
+                     files={"file": ("a.png", png("red"), "image/png")}, headers=h)
+    asset = up.json()["asset_id"]
+
+    def body(img, text=None):
+        opts = [{"id": "A", "text": text, "image": img}, {"id": "B", "text": "Joule", "image": None}]
+        return q_body(bank["phy"], branch_id=str(world["p1b1"]), question_type="MCQ_MULTI", option_a="", option_b="", option_c="",
+                      option_d="", correct_option=None, marks_negative="0", content={"options": opts}, answer_key={"correct": ["A"]})
+    r = client.post(f"{API}/questions", json=body(asset), headers=h)
+    assert r.status_code == 201, r.text
+    assert r.json()["content"]["options"][0]["image"] == asset
+    from sqlalchemy import select
+    from institute_common.models.papers import QuestionVersionAsset
+    with db_factory() as db:
+        link = db.scalars(select(QuestionVersionAsset)).one()
+    assert (link.role, str(link.asset_id)) == ("option_a", asset)
+    assert client.post(f"{API}/questions", json=body(asset, "text too"), headers=h).json()["detail"]["code"] == "OPTION_TEXT_AND_PICTURE"
+    assert client.post(f"{API}/questions", json=body(str(uuid4())), headers=h).json()["detail"]["code"] == "PICTURE_NOT_ALLOWED"
+    assert client.post(f"{API}/questions", json=body("nope"), headers=h).json()["detail"]["code"] == "PICTURE_NOT_ALLOWED"

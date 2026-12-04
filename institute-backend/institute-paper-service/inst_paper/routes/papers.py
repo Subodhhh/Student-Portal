@@ -126,8 +126,8 @@ class QuestionIn(Classification, TypedQuestion):
     branch_id: UUID | None = None
     provider_id: UUID | None = None
     subject_id: UUID
-    stem: str = Field(min_length=3, max_length=5000)
-    option_a: str = Field(default="", max_length=5000)      # MCQ: required (typed_rule); MSQ / NAT: empty
+    stem: str = Field(default="", max_length=5000)          # may be empty when stem_image_id is given (checked in create_question)
+    option_a: str = Field(default="", max_length=5000)      # MCQ: its text or its picture (checked in create_question); MSQ / NAT: empty
     option_b: str = Field(default="", max_length=5000)
     option_c: str = Field(default="", max_length=5000)
     option_d: str = Field(default="", max_length=5000)
@@ -136,6 +136,12 @@ class QuestionIn(Classification, TypedQuestion):
     marks_negative: OptionalMarks = Field(default=None, ge=0)
     explanation: str | None = Field(default=None, max_length=5000)
     topic: TopicLabel = None
+    # pictures uploaded with POST /question-images (MCQ and MSQ may picture the question and each option; NAT only the question)
+    stem_image_id: UUID | None = None
+    option_a_image_id: UUID | None = None
+    option_b_image_id: UUID | None = None
+    option_c_image_id: UUID | None = None
+    option_d_image_id: UUID | None = None
 
     @model_validator(mode="after")
     def marks_rule(self):
@@ -144,7 +150,7 @@ class QuestionIn(Classification, TypedQuestion):
 
     @model_validator(mode="after")
     def type_rule(self):
-        return self.typed_rule(option_min=1)
+        return self.typed_rule(option_min=0)
 
     @model_validator(mode="after")
     def scope_rule(self):
@@ -466,9 +472,25 @@ def create_question(body: QuestionIn, p: Principal = Depends(get_principal), db:
     content = body.model_dump(include={"stem", "option_a", "option_b", "option_c", "option_d", "correct_option", "marks_positive",
                                        "marks_negative", "explanation", "topic", "question_type", "content", "answer_key"})
     if body.question_type != qtypes.MCQ:
-        if any(o.get("image") for o in (body.content or {}).get("options", [])):
-            raise api_error(422, "PICTURE_NOT_ALLOWED", "Option pictures come with a bulk import; a question added here has text options.")
         content["schema_version"] = qtypes.SCHEMA_VERSION
+    # MSQ option pictures live inside `content` and are linked in question_version_assets (role option_a..)
+    links = {}
+    for o in (body.content or {}).get("options", []) if body.question_type == qtypes.MSQ else []:
+        if o.get("image"):
+            try:
+                links[f"option_{o['id'].lower()}"] = UUID(str(o["image"]))
+            except ValueError:
+                raise api_error(422, "PICTURE_NOT_ALLOWED", f"Option {o['id']} names an unknown picture.")
+            if o.get("text"):
+                raise api_error(422, "OPTION_TEXT_AND_PICTURE", f"Option {o['id']} has a picture, so leave its text empty.")
+    pictures = {c: getattr(body, c) for c in IMAGE_FIELD_COLUMNS.values() if getattr(body, c)}
+    if body.question_type == qtypes.MCQ:
+        _picture_rule(content, pictures)
+    else:
+        if set(pictures) - {"stem_image_id"}:
+            raise api_error(422, "PICTURE_NOT_ALLOWED", "Only the question itself can have a picture for this question type.")
+        if len(content["stem"].strip()) < 3 and not pictures:
+            raise api_error(422, "QUESTION_TOO_SHORT", "The question needs its text (3 characters or more) or its picture.")
     meta = {**body.model_dump(include=set(CLASSIFICATION)), "question_type": body.question_type}
     if body.scope == "GLOBAL":
         _scope_global(p, "question.manage", db)
@@ -490,11 +512,17 @@ def create_question(body: QuestionIn, p: Principal = Depends(get_principal), db:
         q = Question(provider_id=br.provider_id, branch_id=br.branch_id, subject_id=body.subject_id, owner_staff_id=p.staff_id, **meta)
         taxonomy.link_question(db, q)        # labels that name a canonical record get linked to it (nothing is created)
         provider_id, branch_id = br.provider_id, br.branch_id
+    for asset_id in [*pictures.values(), *links.values()]:          # only this institute's own (or, for a platform question, platform) pictures
+        asset = db.get(QuestionImageAsset, asset_id)
+        if asset is None or asset.provider_id != provider_id:
+            raise api_error(422, "PICTURE_NOT_ALLOWED", "A picture was not uploaded for this institute. Upload it again.")
     _refuse_unmatched(db, q)
     db.add(q)
     db.flush()
-    v = QuestionVersion(question_id=q.question_id, version_no=1, created_by=p.staff_id, **content)
+    v = QuestionVersion(question_id=q.question_id, version_no=1, created_by=p.staff_id, **content, **pictures)
     db.add(v)
+    db.flush()
+    db.add_all([QuestionVersionAsset(question_version_id=v.question_version_id, role=role, asset_id=asset) for role, asset in links.items()])
     db.commit()
     audit.record(db, "question.create", "SUCCESS", actor=p.staff_id, target_type="question", target_id=q.question_id,
                  provider_id=provider_id, branch_id=branch_id, ip=p.ip, details={"scope": q.scope, "question_type": q.question_type})
@@ -1177,6 +1205,33 @@ def question_image(asset_id: UUID, p: Principal = Depends(get_principal), db: Se
     except ObjectStoreError:
         raise api_error(503, "STORE_UNAVAILABLE", "Pictures are temporarily unavailable. Try again shortly.")
     return Response(body, media_type=asset.mime_type, headers=IMAGE_HEADERS)
+
+
+@router.post("/question-images", status_code=201)
+def upload_question_image(file: UploadFile = File(...), scope: Literal["PROVIDER", "GLOBAL"] = Form("PROVIDER"),
+                          branch_id: UUID | None = Form(None), provider_id: UUID | None = Form(None), subject_id: UUID | None = Form(None),
+                          p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+    """Store one picture for a question or option being added in the bank; the caller then names the returned asset_id in
+    POST /questions. Authorised like adding a question to the same place (platform bank, provider-wide, or a branch)."""
+    from inst_paper.services.question_images import MAX_IMAGE_BYTES, ImageProblem, check_image
+    if scope == "GLOBAL":
+        _scope_global(p, "question.manage", db)
+        owner = None
+    elif provider_id:
+        if not bank_access.is_provider_admin(p, provider_id):
+            bank_access.deny(db, p, "question.manage", provider_id, reason="provider_wide_needs_provider_admin")
+        owner = provider_id
+    else:
+        if branch_id is None:
+            raise api_error(422, "BRANCH_REQUIRED", "Choose the branch the question is for.")
+        br = _branch(db, branch_id)
+        p.require(db, "question.manage", provider_id=br.provider_id, branch_id=br.branch_id, subject_id=subject_id)
+        owner = br.provider_id
+    try:
+        image = check_image(file.file.read(MAX_IMAGE_BYTES + 1), (file.filename or "picture")[:255])
+    except ImageProblem as exc:
+        raise api_error(422, "BAD_IMAGE", str(exc))
+    return {"asset_id": str(image_saver(db, p, owner)([image])[image.sha256])}
 
 
 # ---------------------------------------------------------------- papers

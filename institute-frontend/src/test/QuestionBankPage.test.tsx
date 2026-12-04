@@ -166,6 +166,48 @@ describe("Question Bank", () => {
     expect([body.scope, body.branch_id, body.chapter, body.marks_positive, body.marks_negative, body.subject_id])
       .toEqual(["GLOBAL", undefined, "Laws of Motion", null, null, "phy"]);
   });
+  it("adds a question whose question and one option are pictures, sending the uploaded picture ids", async () => {
+    const calls = stubApi({ ...common, "/api/v1/auth/me": me("SUPER_ADMIN", ["question.read", "question.manage", "paper.read", "paper.create"]),
+      "/api/v1/questions": page([q("g1", "phy", { scope: "GLOBAL", provider_id: null, branch_id: null })]),
+      "POST /api/v1/question-images": { asset_id: "img-1" }, "POST /api/v1/questions": { question_version_id: "n" } });
+    renderApp("/papers");
+    fireEvent.click(await screen.findByRole("button", { name: "Add platform question" }));
+    const d = await screen.findByRole("dialog", { name: "Add a platform question" });
+    fireEvent.change(within(d).getByLabelText("Subject"), { target: { value: "phy" } });
+    ["A", "C", "D"].forEach((o) => fireEvent.change(within(d).getByLabelText(`Option ${o}`), { target: { value: `opt ${o}` } }));
+    const add = within(d).getByRole("button", { name: "Add question" }) as HTMLButtonElement;
+    expect(add.disabled).toBe(true);                                               // no question text or picture, option B empty
+    const png = new File(["x"], "fig.png", { type: "image/png" });
+    fireEvent.change(await within(d).findByLabelText(/Picture for the question/), { target: { files: [png] } });
+    fireEvent.change(await within(d).findByLabelText(/Picture for option B/), { target: { files: [png] } });
+    await waitFor(() => expect(within(d).getByLabelText("Option B")).toHaveProperty("disabled", true));
+    await waitFor(() => expect(add.disabled).toBe(false));
+    fireEvent.click(add);
+    await waitFor(() => expect(calls.find((c) => c.method === "POST" && c.path === "/api/v1/questions")).toBeTruthy());
+    const body = calls.find((c) => c.method === "POST" && c.path === "/api/v1/questions")!.body as Record<string, unknown>;
+    expect([body.stem, body.stem_image_id, body.option_b, body.option_b_image_id, body.option_a_image_id]).toEqual(["", "img-1", "", "img-1", undefined]);
+  });
+  it("adds an MSQ question with a picture option, sending its picture id inside the content", async () => {
+    const calls = stubApi({ ...common, "/api/v1/auth/me": me("SUPER_ADMIN", ["question.read", "question.manage", "paper.read", "paper.create"]),
+      "/api/v1/questions": page([q("g1", "phy", { scope: "GLOBAL", provider_id: null, branch_id: null })]),
+      "POST /api/v1/question-images": { asset_id: "img-9" }, "POST /api/v1/questions": { question_version_id: "n" } });
+    renderApp("/papers");
+    fireEvent.click(await screen.findByRole("button", { name: "Add platform question" }));
+    const d = await screen.findByRole("dialog", { name: "Add a platform question" });
+    fireEvent.change(within(d).getByLabelText("Subject"), { target: { value: "phy" } });
+    fireEvent.click(within(d).getByLabelText(/MSQ/));
+    fireEvent.change(within(d).getByLabelText("Question"), { target: { value: "Which are vectors?" } });
+    fireEvent.change(within(d).getByLabelText("Option A"), { target: { value: "Force" } });
+    fireEvent.change(await within(d).findByLabelText(/Picture for option B/), { target: { files: [new File(["x"], "b.png", { type: "image/png" })] } });
+    await waitFor(() => expect(within(d).getByLabelText("Option B")).toHaveProperty("disabled", true));
+    fireEvent.change(within(d).getByLabelText("Option C"), { target: { value: "Mass" } });
+    fireEvent.change(within(d).getByLabelText("Option D"), { target: { value: "Speed" } });
+    fireEvent.click(within(d).getByLabelText("Option A is correct"));
+    fireEvent.click(within(d).getByRole("button", { name: "Add question" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST" && c.path === "/api/v1/questions")).toBeTruthy());
+    const body = calls.find((c) => c.method === "POST" && c.path === "/api/v1/questions")!.body as { content: { options: { id: string; text: string | null; image: string | null }[] } };
+    expect(body.content.options.slice(0, 2)).toEqual([{ id: "A", text: "Force", image: null }, { id: "B", text: null, image: "img-9" }]);
+  });
 });
 
 describe("Classify: chapter names", () => {
