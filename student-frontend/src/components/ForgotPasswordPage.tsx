@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import "../App.css";
+import "../styles/ResetPasswordPage.css";
 import { forgotStudentPassword } from "../hooks/authService";
 
 function ForgotPasswordPage() {
@@ -37,8 +37,8 @@ function ForgotPasswordPage() {
   }
 
   return (
-    <div className="login-page">
-      <div className="login-card">
+    <div className="reset-page">
+      <div className="reset-card">
         {!isSubmitted ? (
           <>
             <h1>Forgot Password</h1>
