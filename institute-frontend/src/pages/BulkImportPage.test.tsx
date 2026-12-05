@@ -30,7 +30,7 @@ const PICTURE_ROW = { row_no: 3, status: "INVALID", data: data({ question_text: 
   images: { question_image: { sha256: "aa", url: "/api/v1/bulk-imports/j1/images/aa" }, option_b_image: { sha256: "bb", url: "/api/v1/bulk-imports/j1/images/bb" } },
   content_format: "IMAGE", question_id: null };
 const DUPLICATE_ROW = { ...VALID_ROW, row_no: 4, status: "DUPLICATE", errors: [{ field: null, message: "Same question as row 2." }] };
-const ISSUE = { level: "CHAPTER", value: "Newton Laws", parent_id: null, rows: 1, example_rows: [3], preselect: "n1", may_manage: true,
+const ISSUE = { key: "CHAPTER||newton laws", parent_key: null, level: "CHAPTER", value: "Newton Laws", parent_id: null, rows: 1, example_rows: [3], preselect: "n1", may_manage: true,
   suggestions: [{ node_id: "n1", name: "Laws of Motion", band: "HIGH", matched: "Laws of Motion" }], elsewhere: [] };
 const NODES = [{ node_id: "n1", parent_id: null, level: "CHAPTER", name: "Laws of Motion", status: "ACTIVE" },
   { node_id: "n2", parent_id: null, level: "CHAPTER", name: "Optics", status: "ACTIVE" }];
@@ -330,7 +330,7 @@ describe("Bulk Import page: corrections", () => {
   });
 
   it("pre-selects the likeliest record and lets a taxonomy manager remember the spelling, then checks again", async () => {
-    const calls = preview("PREVIEW", {}, { "POST /api/v1/bulk-imports/j1/taxonomy-resolutions": job("VALIDATE_QUEUED"),
+    const calls = preview("PREVIEW", {}, { "POST /api/v1/bulk-imports/j1/taxonomy-resolutions/batch": { job: job("VALIDATE_QUEUED"), results: [{ key: ISSUE.key, ok: true }], applied: 1 },
       "POST /api/v1/bulk-imports/j1/revalidate": job("VALIDATE_QUEUED") });
     renderApp("/papers/bulk-import/j1");
     expect(await screen.findByText(/Chapter “Newton Laws”/)).toBeTruthy();
@@ -339,34 +339,92 @@ describe("Bulk Import page: corrections", () => {
     expect(within(select).getAllByRole("option").map((o) => o.textContent)).toEqual(["Choose…", "Laws of Motion (very likely)", "Optics"]);
     expect((select as HTMLSelectElement).value).toBe("n1");                                    // preselected suggestion, not applied yet
     expect(screen.getByText("Did you mean “Laws of Motion”?")).toBeTruthy();
-    expect(calls.some((c) => c.path.endsWith("taxonomy-resolutions"))).toBe(false);
+    expect(calls.some((c) => c.path.includes("taxonomy-resolutions"))).toBe(false);
+    expect(screen.getByText("1 of 1 chosen")).toBeTruthy();
     fireEvent.click(screen.getByLabelText("Remember this spelling"));
     expect(screen.getByText("“Newton Laws” will be recognised from now on.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Use this chapter" }));
-    await waitFor(() => expect(calls.find((c) => c.path.endsWith("taxonomy-resolutions"))?.body)
-      .toEqual({ level: "CHAPTER", value: "Newton Laws", parent_id: null, action: "MAP", node_id: "n1", remember: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Resolve 1 and check again" }));
+    await waitFor(() => expect(calls.find((c) => c.path.endsWith("taxonomy-resolutions/batch"))?.body).toEqual({ items: [
+      { level: "CHAPTER", value: "Newton Laws", parent_id: null, parent_key: null, action: "MAP", node_id: "n1", remember: true }] }));
     fireEvent.click(screen.getByRole("button", { name: "Check again" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path.endsWith("/revalidate"))).toBe(true));
   });
 
   it("lets other staff choose a record and ask for the spelling, but not create records", async () => {
     const calls = preview("PREVIEW", {}, { "/api/v1/auth/me": TEACHER, "/api/v1/bulk-imports/j1/taxonomy-issues": [{ ...ISSUE, may_manage: false }],
-      "POST /api/v1/bulk-imports/j1/taxonomy-resolutions": job("VALIDATE_QUEUED") });
+      "POST /api/v1/bulk-imports/j1/taxonomy-resolutions/batch": { job: job("VALIDATE_QUEUED"), results: [{ key: ISSUE.key, ok: true }], applied: 1 } });
     renderApp("/papers/bulk-import/j1");
     expect(await screen.findByText(/Only an administrator can add new chapters/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Create “Newton Laws”/ })).toBeNull();
+    expect(screen.queryByLabelText(/Create “Newton Laws”/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Create the rest as new" })).toBeNull();
     fireEvent.click(await screen.findByLabelText("Remember this spelling"));
     expect(screen.getByText(/An administrator will be asked to approve this spelling/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Use this chapter" }));
-    await waitFor(() => expect(calls.find((c) => c.path.endsWith("taxonomy-resolutions"))?.body)
-      .toEqual({ level: "CHAPTER", value: "Newton Laws", parent_id: null, action: "MAP", node_id: "n1", remember: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Resolve 1 and check again" }));
+    await waitFor(() => expect(calls.find((c) => c.path.endsWith("taxonomy-resolutions/batch"))?.body).toEqual({ items: [
+      { level: "CHAPTER", value: "Newton Laws", parent_id: null, parent_key: null, action: "MAP", node_id: "n1", remember: true }] }));
   });
 
   it("shows the server's refusal of a resolution", async () => {
-    preview("PREVIEW", {}, { "POST /api/v1/bulk-imports/j1/taxonomy-resolutions": fail(403, { code: "FORBIDDEN", message: "You are not allowed to do this." }) });
+    preview("PREVIEW", {}, { "POST /api/v1/bulk-imports/j1/taxonomy-resolutions/batch": fail(403, { code: "FORBIDDEN", message: "You are not allowed to do this." }) });
     renderApp("/papers/bulk-import/j1");
-    fireEvent.click(await screen.findByRole("button", { name: "Create “Newton Laws” as a new chapter" }));
+    fireEvent.click(await screen.findByLabelText("Create “Newton Laws” as a new chapter"));
+    fireEvent.click(screen.getByRole("button", { name: "Resolve 1 and check again" }));
     expect(await screen.findByText("You are not allowed to do this.")).toBeTruthy();
+  });
+
+  it("shows, on its own row, a name the server could not apply while the others were", async () => {
+    preview("PREVIEW", {}, { "POST /api/v1/bulk-imports/j1/taxonomy-resolutions/batch": { job: job("PREVIEW"), applied: 0,
+      results: [{ key: ISSUE.key, ok: false, code: "SIMILAR_NAME", message: "“Newton Laws” looks like “Laws of Motion”." }] } });
+    renderApp("/papers/bulk-import/j1");
+    fireEvent.click(await screen.findByLabelText("Create “Newton Laws” as a new chapter"));
+    fireEvent.click(screen.getByRole("button", { name: "Resolve 1 and check again" }));
+    expect(await screen.findByText(/looks like “Laws of Motion”. Apply again to create it anyway/)).toBeTruthy();
+  });
+
+  it("resolves a chapter and its topics together with one click", async () => {
+    const CH = { ...ISSUE, key: "CHAPTER||equilibrim", value: "Equilibrim", preselect: "n1", rows: 4, example_rows: [2] };
+    const topic = (value: string, preselect: string | null) => ({ ...ISSUE, key: `TOPIC|~CHAPTER||equilibrim|${value.toLowerCase()}`, parent_key: CH.key,
+      level: "TOPIC", value, preselect, suggestions: preselect ? [{ node_id: preselect, name: "Le Chatelier's principle", band: "HIGH", matched: "x" }] : [] });
+    const T1 = topic("Le Chatelier", "t1"), T2 = topic("Kc vs Kp", null);
+    const nodes = [...NODES, { node_id: "t1", parent_id: "n1", level: "TOPIC", name: "Le Chatelier's principle", status: "ACTIVE" },
+      { node_id: "t3", parent_id: "n2", level: "TOPIC", name: "Lenses", status: "ACTIVE" }];
+    const calls = preview("PREVIEW", {}, { "/api/v1/bulk-imports/j1/taxonomy-issues": [CH, T1, T2], "/api/v1/question-taxonomy/nodes": nodes,
+      "POST /api/v1/bulk-imports/j1/taxonomy-resolutions/batch": { job: job("VALIDATE_QUEUED"), applied: 3, results: [] } });
+    renderApp("/papers/bulk-import/j1");
+    expect(await screen.findByText("2 of 3 chosen")).toBeTruthy();                       // the chapter and the suggested topic
+    const topics = screen.getAllByLabelText("Existing topic") as HTMLSelectElement[];
+    expect(within(topics[0]).getAllByRole("option").map((o) => o.textContent)).toEqual(["Choose…", "Le Chatelier's principle (very likely)"]);   // only topics of the chosen chapter
+    fireEvent.click(screen.getByRole("button", { name: "Create the rest as new" }));
+    expect(screen.getByText("3 of 3 chosen")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Resolve 3 and check again" }));
+    await waitFor(() => expect(calls.find((c) => c.path.endsWith("taxonomy-resolutions/batch"))?.body).toEqual({ items: [
+      { level: "CHAPTER", value: "Equilibrim", parent_id: null, parent_key: null, action: "MAP", node_id: "n1", remember: false },
+      { level: "TOPIC", value: "Le Chatelier", parent_id: null, parent_key: CH.key, action: "MAP", node_id: "t1", remember: false },
+      { level: "TOPIC", value: "Kc vs Kp", parent_id: null, parent_key: CH.key, action: "CREATE", allow_similar: false }] }));
+    expect(calls.filter((c) => c.method === "POST" && c.path.includes("taxonomy-resolutions"))).toHaveLength(1);       // ONE request for all
+  });
+
+  it("offers and pre-selects the server's suggestions even when the provider has no records of its own", async () => {
+    const calls = preview("PREVIEW", {}, { "/api/v1/question-taxonomy/nodes": [] });                  // only platform records exist
+    renderApp("/papers/bulk-import/j1");
+    expect(await screen.findByText("1 of 1 chosen")).toBeTruthy();
+    const select = (await screen.findByLabelText("Existing chapter")) as HTMLSelectElement;
+    expect(within(select).getAllByRole("option").map((o) => o.textContent)).toEqual(["Choose…", "Laws of Motion (very likely)"]);
+    expect(select.value).toBe("n1");
+    const nodes = calls.find((c) => c.path.startsWith("/api/v1/question-taxonomy/nodes"));
+    expect(nodes?.search.get("include_platform")).toBe("true");                                       // the platform's records are loaded too
+  });
+
+  it("creates the topics too when their chapter is created", async () => {
+    const CH = { ...ISSUE, key: "CHAPTER||equilibrim", value: "Equilibrim", preselect: null, suggestions: [] };
+    const T = { ...ISSUE, key: "TOPIC|~CHAPTER||equilibrim|kc", parent_key: CH.key, level: "TOPIC", value: "Kc", preselect: null, suggestions: [] };
+    preview("PREVIEW", {}, { "/api/v1/bulk-imports/j1/taxonomy-issues": [CH, T] });
+    renderApp("/papers/bulk-import/j1");
+    expect(await screen.findByText("0 of 2 chosen")).toBeTruthy();
+    expect(screen.getByText(/Choose the chapter “Equilibrim” above first/)).toBeTruthy();       // the topic waits for its chapter
+    fireEvent.click(screen.getByLabelText("Create “Equilibrim” as a new chapter"));
+    expect(await screen.findByText(/Will be created as a new topic with “Equilibrim”/)).toBeTruthy();
+    expect(screen.getByText("2 of 2 chosen")).toBeTruthy();
   });
 });
 

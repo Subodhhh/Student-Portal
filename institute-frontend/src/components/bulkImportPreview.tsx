@@ -1,13 +1,13 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { MathText } from "./MathText";
 import { Alert, Button, Card, ConfirmDialog, EmptyState, Field, Modal, Pagination, SelectField, Spinner, StatusBadge, Tabs, TextAreaField } from "./ui";
 import { TypeBadge } from "./questionBank";
 import { useAction, useApi } from "../hooks/useApi";
 import {
-  correctRow, imageSrc, importAnyway, resolveTaxonomy, rowsPath, taxonomyIssuesPath, taxonomyNodesPath, type ImageColumn, type ImportJob, type ImportRow,
+  correctRow, imageSrc, importAnyway, resolveTaxonomyBatch, rowsPath, taxonomyIssuesPath, taxonomyNodesPath, type BatchItem, type ImageColumn, type ImportJob, type ImportRow,
   type RowData, type TaxonomyIssue, type TaxonomyNode,
 } from "../services/bulkImports";
-import { ApiError, type Page } from "../services/api";
+import type { Page } from "../services/api";
 
 const OPTIONS = ["a", "b", "c", "d"] as const;
 const MSQ_OPTIONS = ["a", "b", "c", "d", "e", "f", "g", "h"] as const;
@@ -182,78 +182,144 @@ function RowEditor({ jobId, row, onClose, onSaved }: { jobId: string; row: Impor
 
 // ------------------------------------------------------------------ chapter / topic / subtopic names that match nothing
 
-/** Unmatched taxonomy values, one decision per spelling however many rows use it, with the server's suggestions: the one clearly
- * meant is pre-selected but never applied until a person confirms it. Whoever manages the import chooses the record for this import;
- * "Remember this spelling" makes it an alias (administrators of the list) or asks them to (everyone else). A platform import uses
- * the platform list. */
-export function TaxonomyIssues({ job, onResolved }: { job: ImportJob; onResolved: () => void }) {
+/** A name the server could not apply, kept (by the page) over the check that follows so that it can be shown on its row again. */
+export type Failure = { key: string; code?: string; message: string };
+type Choice = { mode: "MAP" | "CREATE"; nodeId: string; remember: boolean };
+
+/** Unmatched chapters, topics and subtopics, each topic under its chapter, resolved TOGETHER: choose a record (or "create new") for as
+ * many names as you like, then apply them all with one click and the file is checked once. The likeliest record is already chosen but
+ * nothing is applied until you click. A topic can only be chosen among the records of the chapter chosen above it; under a chapter
+ * that is being created, its topics are created too. Names the server refuses stay on screen with the reason; the rest are applied.
+ * Whoever manages the import chooses the record for this import; "Remember this spelling" makes it an alias (administrators of the
+ * list) or asks them to (everyone else). A platform import uses the platform list. */
+export function TaxonomyIssues({ job, failures, onResolved }: { job: ImportJob; failures: Failure[]; onResolved: (failures: Failure[]) => void }) {
   const issues = useApi<TaxonomyIssue[]>(job.invalid_rows > 0 ? `${taxonomyIssuesPath(job.job_id)}?v=${job.invalid_rows}` : null);
   const nodes = useApi<TaxonomyNode[]>((issues.data?.length ?? 0) > 0 ? taxonomyNodesPath(job.provider_id, job.subject_id) : null);
+  const [choices, setChoices] = useState<Record<string, Choice>>({});
+  const apply = useAction();
+  const all = issues.data ?? [];
+  const manager = all.some((i) => i.may_manage);
+  // The records to choose from: the list the page loaded plus every record the server suggested (it found them at exactly the place
+  // the name is used), so a suggestion is never lost when the list lacks it.
+  const pool = useMemo(() => {
+    const out = new Map((nodes.data ?? []).map((n) => [n.node_id, n]));
+    for (const i of all) for (const s of i.suggestions) {
+      if (!out.has(s.node_id)) out.set(s.node_id, { node_id: s.node_id, parent_id: s.parent_id ?? null, level: i.level, name: s.name, status: "ACTIVE" });
+    }
+    return [...out.values()];
+  }, [all, nodes.data]);
+  const nodeOf = (id: string | null | undefined) => pool.find((n) => n.node_id === id);
+  const byKey = useMemo(() => new Map(all.map((i) => [i.key, i])), [all]);
+
+  /** What each issue will do when applied: null when nothing is chosen yet (or its chapter is not). Parents come first. */
+  const plan = useMemo(() => {
+    const out = new Map<string, { item: BatchItem; node?: string } | null>();
+    const level = { CHAPTER: 0, TOPIC: 1, SUBTOPIC: 2 };
+    const retried = new Set(failures.filter((f) => f.code === "SIMILAR_NAME").map((f) => f.key));
+    for (const issue of [...all].sort((a, b) => level[a.level] - level[b.level])) {
+      const parent = issue.parent_key ? out.get(issue.parent_key) ?? null : undefined;
+      const c = choices[issue.key] ?? { mode: "MAP" as const, nodeId: issue.preselect ?? "", remember: false };
+      const base = { level: issue.level, value: issue.value, parent_id: issue.parent_id, parent_key: issue.parent_key };
+      const create: BatchItem = { ...base, action: "CREATE", allow_similar: retried.has(issue.key) };
+      if (parent === null) { out.set(issue.key, null); continue; }                         // its chapter is not chosen: wait
+      if (parent && parent.item.action === "CREATE") { out.set(issue.key, issue.may_manage ? { item: create } : null); continue; }
+      const parentNode = parent?.node;                                                      // the record chosen above (a MAP)
+      const fits = (id: string) => { const n = nodeOf(id); return !!n && n.level === issue.level && n.status === "ACTIVE"
+        && (parentNode ? n.parent_id === parentNode : (n.parent_id ?? null) === (issue.parent_id ?? null)); };
+      if (c.mode === "CREATE") out.set(issue.key, issue.may_manage ? { item: create } : null);
+      else if (c.nodeId && fits(c.nodeId)) out.set(issue.key, { item: { ...base, action: "MAP", node_id: c.nodeId, remember: c.remember }, node: c.nodeId });
+      else out.set(issue.key, null);
+    }
+    return out;
+  }, [all, choices, failures, pool]);                                                        // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!issues.data?.length) return issues.error ? <Alert kind="error">{issues.error}</Alert> : null;
-  const nameOf = (id: string | null) => nodes.data?.find((n) => n.node_id === id)?.name;
-  const manager = issues.data.some((i) => i.may_manage);
+  const items = [...plan.values()].filter((x): x is { item: BatchItem; node?: string } => !!x).map((x) => x.item);
+  const set = (key: string, change: Partial<Choice>) => setChoices((cur) => {
+    const issue = byKey.get(key)!;
+    const was: Choice = cur[key] ?? { mode: "MAP", nodeId: issue.preselect ?? "", remember: false };
+    return { ...cur, [key]: { ...was, ...change } };
+  });
+  const createRest = () => setChoices((cur) => Object.fromEntries(all.map((i) => [i.key, plan.get(i.key)?.item.action === "MAP"
+    ? cur[i.key] ?? { mode: "MAP", nodeId: i.preselect ?? "", remember: false } : { mode: "CREATE", nodeId: "", remember: false }])));
+  const submit = () => apply.run(async () => {
+    const answer = await resolveTaxonomyBatch(job.job_id, items);
+    onResolved(answer.results.filter((r) => !r.ok).map((r) => ({ key: r.key, code: r.code, message: r.message ?? "This could not be applied." })));
+  });
+  const roots = all.filter((i) => !i.parent_key);
+  const childrenOf = (key: string) => (key ? all.filter((i) => i.parent_key === key) : []);       // an answer without keys has no tree
+  const row = (issue: TaxonomyIssue, depth: number): React.ReactNode => (
+    <li key={issue.key} style={{ marginLeft: depth * 24 }}>
+      <IssueRow issue={issue} nodes={pool} manager={!!issue.may_manage} choice={choices[issue.key]}
+        planned={plan.get(issue.key) ?? null} parent={issue.parent_key ? byKey.get(issue.parent_key) : undefined}
+        parentPlan={issue.parent_key ? plan.get(issue.parent_key) ?? null : undefined}
+        parentName={nodeOf(issue.parent_id)?.name} failure={failures.find((f) => f.key === issue.key)} onChange={(c) => set(issue.key, c)} />
+      {childrenOf(issue.key).length > 0 && <ul className="import-issues">{childrenOf(issue.key).map((c) => row(c, depth + 1))}</ul>}
+    </li>
+  );
   return (
     <Card>
       <h2>Chapters, topics and subtopics to resolve</h2>
-      <p className="muted small">These names match nothing set up for this subject. The likeliest record is chosen for you, but nothing is
-        changed until you confirm it.{manager ? "" : " Only an administrator can add new chapters or topics; you can also correct the rows instead."}</p>
+      <p className="muted small">These names match nothing set up for this subject. Each topic is shown under its chapter. The likeliest record is
+        already chosen, but nothing is changed until you apply.{manager ? "" : " Only an administrator can add new chapters or topics; you can also correct the rows instead."}</p>
       {nodes.error && <Alert kind="error">{nodes.error}</Alert>}
-      <ul className="import-issues">
-        {issues.data.map((issue) => (
-          <IssueItem key={`${issue.level}|${issue.parent_id}|${issue.value}`} job={job} issue={issue} manager={!!issue.may_manage}
-            parentName={nameOf(issue.parent_id)} nodes={nodes.data ?? []} onResolved={onResolved} />
-        ))}
-      </ul>
+      <div className="row wrap">
+        <strong>{items.length} of {all.length} chosen</strong>
+        {manager && <Button variant="secondary" small onClick={createRest}>Create the rest as new</Button>}
+        <Button disabled={items.length === 0} busy={apply.busy} onClick={() => void submit()}>
+          {items.length === 0 ? "Resolve and check again" : `Resolve ${items.length} and check again`}</Button>
+      </div>
+      {apply.error && <Alert kind="error">{apply.error}</Alert>}
+      <ul className="import-issues">{roots.map((i) => row(i, 0))}</ul>
     </Card>
   );
 }
 
-function IssueItem({ job, issue, manager, parentName, nodes, onResolved }: {
-  job: ImportJob; issue: TaxonomyIssue; manager: boolean; parentName?: string; nodes: TaxonomyNode[]; onResolved: () => void;
+function IssueRow({ issue, nodes, manager, choice, planned, parent, parentPlan, parentName, failure, onChange }: {
+  issue: TaxonomyIssue; nodes: TaxonomyNode[]; manager: boolean; choice?: Choice; planned: { item: BatchItem; node?: string } | null;
+  parent?: TaxonomyIssue; parentPlan?: { item: BatchItem; node?: string } | null; parentName?: string; failure?: Failure;
+  onChange: (change: Partial<Choice>) => void;
 }) {
-  // records at exactly the place the value is used (same level and parent): the only ones the server accepts
-  const candidates = nodes.filter((n) => n.level === issue.level && (n.parent_id ?? null) === (issue.parent_id ?? null) && n.status === "ACTIVE");
-  const band = new Map(issue.suggestions.map((s) => [s.node_id, s.band]));
-  const [nodeId, setNodeId] = useState(issue.preselect ?? "");
-  const [remember, setRemember] = useState(false);
-  const act = useAction();
-  const [similar, setSimilar] = useState("");               // the server's "looks like “…”" warning: the next click on Create confirms it is different
   const level = LEVEL_LABEL[issue.level];
-  const resolve = (action: "MAP" | "CREATE") => act.run(async () => {
-    try {
-      await resolveTaxonomy(job.job_id, { level: issue.level, value: issue.value, parent_id: issue.parent_id, action,
-        ...(action === "CREATE" ? { allow_similar: !!similar } : { node_id: nodeId, remember }) });
-    } catch (e) {
-      if (e instanceof ApiError && e.code === "SIMILAR_NAME") { setSimilar(e.message); return; }
-      throw e;
-    }
-    onResolved();
-  });
-  // suggestions first (best first), then every other record at this place
-  const ordered = [...issue.suggestions.map((s) => candidates.find((n) => n.node_id === s.node_id) ?? { ...s, parent_id: issue.parent_id,
-    level: issue.level, status: "ACTIVE" }), ...candidates.filter((n) => !band.has(n.node_id)).sort((a, b) => a.name.localeCompare(b.name))];
+  const c = choice ?? { mode: "MAP" as const, nodeId: issue.preselect ?? "", remember: false };
+  const waiting = parent !== undefined && parentPlan === null;                              // its chapter is not chosen yet
+  const withNew = parentPlan?.item.action === "CREATE";                                     // its chapter is being created
+  const parentNode = parentPlan?.node;
+  // records at exactly the place the value is used: the only ones the server accepts
+  const candidates = nodes.filter((n) => n.level === issue.level && n.status === "ACTIVE"
+    && (parent ? !!parentNode && n.parent_id === parentNode : (n.parent_id ?? null) === (issue.parent_id ?? null)));
+  const band = new Map(issue.suggestions.map((s) => [s.node_id, s.band]));
+  const ordered = [...issue.suggestions.map((s) => candidates.find((n) => n.node_id === s.node_id)).filter((n): n is TaxonomyNode => !!n),
+    ...candidates.filter((n) => !band.has(n.node_id)).sort((a, b) => a.name.localeCompare(b.name))];
+  const suggested = ordered.find((n) => n.node_id === issue.preselect);
   return (
-    <li>
+    <>
       <p><strong>{level} “{issue.value}”</strong>{parentName && <span className="muted"> under “{parentName}”</span>}
         <span className="muted small"> · {issue.rows} row(s), e.g. row {issue.example_rows.join(", ")}</span></p>
-      {issue.preselect && <p className="small">Did you mean “{ordered.find((n) => n.node_id === issue.preselect)?.name}”?</p>}
+      {suggested && c.mode === "MAP" && <p className="small">Did you mean “{suggested.name}”?</p>}
       {(issue.elsewhere ?? []).map((e) => (
         <p key={e.node_id} className="small muted">“{e.name}” is a {level.toLowerCase()} of “{e.parent_name}”{parentName ? `, not of “${parentName}”` : ""}.</p>
       ))}
-      <div className="row wrap">
-        <SelectField label={`Existing ${level.toLowerCase()}`} value={nodeId} onChange={(e) => setNodeId(e.target.value)}>
-          <option value="">Choose…</option>
-          {ordered.map((n) => <option key={n.node_id} value={n.node_id}>{n.name}
-            {band.get(n.node_id) === "HIGH" ? " (very likely)" : band.get(n.node_id) ? " (possible)" : ""}</option>)}
-        </SelectField>
-        <label className="row checkbox-field"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Remember this spelling</label>
-        <Button small disabled={!nodeId} busy={act.busy} onClick={() => void resolve("MAP")}>Use this {level.toLowerCase()}</Button>
-        {manager && <Button variant="secondary" small busy={act.busy} onClick={() => void resolve("CREATE")}>{similar ? "Create anyway: " : "Create "}“{issue.value}” as a new {level.toLowerCase()}</Button>}
-      </div>
-      {remember && <p className="small muted">{manager ? `“${issue.value}” will be recognised from now on.`
+      {waiting && <p className="small muted">Choose the {LEVEL_LABEL[parent!.level].toLowerCase()} “{parent!.value}” above first.</p>}
+      {withNew && <p className="small muted">Will be created as a new {level.toLowerCase()} with “{parent!.value}”.</p>}
+      {!waiting && !withNew && (
+        <div className="row wrap">
+          <SelectField label={`Existing ${level.toLowerCase()}`} value={c.mode === "CREATE" ? "" : c.nodeId} disabled={c.mode === "CREATE"}
+            onChange={(e) => onChange({ mode: "MAP", nodeId: e.target.value })}>
+            <option value="">Choose…</option>
+            {ordered.map((n) => <option key={n.node_id} value={n.node_id}>{n.name}
+              {band.get(n.node_id) === "HIGH" ? " (very likely)" : band.get(n.node_id) ? " (possible)" : ""}</option>)}
+          </SelectField>
+          {manager && <label className="row checkbox-field"><input type="checkbox" checked={c.mode === "CREATE"}
+            onChange={(e) => onChange({ mode: e.target.checked ? "CREATE" : "MAP" })} /> Create “{issue.value}” as a new {level.toLowerCase()}</label>}
+          {c.mode === "MAP" && <label className="row checkbox-field"><input type="checkbox" checked={c.remember}
+            onChange={(e) => onChange({ remember: e.target.checked })} /> Remember this spelling</label>}
+        </div>
+      )}
+      {c.mode === "MAP" && c.remember && !waiting && !withNew && <p className="small muted">{manager ? `“${issue.value}” will be recognised from now on.`
         : "An administrator will be asked to approve this spelling; your choice applies to this import now."}</p>}
-      {similar && <Alert kind="warn">{similar}</Alert>}
-      {act.error && <Alert kind="error">{act.error}</Alert>}
-    </li>
+      {!planned && !waiting && <p className="small muted">Nothing chosen yet: this stays unresolved.</p>}
+      {failure && <Alert kind="warn">{failure.message}{failure.code === "SIMILAR_NAME" ? " Apply again to create it anyway." : ""}</Alert>}
+    </>
   );
 }

@@ -198,6 +198,22 @@ class TaxonomyContext:
     def mapping_key(level: str, parent_id, value: str) -> str:
         return f"{level}|{parent_id or ''}|{label_key(value)}"
 
+    def child_problem(self, db: Session, level: str, hoped_parent, value: str) -> dict | None:
+        """The suggestions for a value whose parent record is not chosen yet, judged under the record the parent most likely
+        means (`hoped_parent`, or none: then there is nothing to suggest, the person picks from the chosen parent's records).
+        None where the value would be plain text anyway (a non-strict list with no records under that parent)."""
+        if not self.strict and (hoped_parent is None or not taxonomy.in_use(db, self.provider_id, self.subject_id, level, UUID(str(hoped_parent)))):
+            return None
+        if hoped_parent is None:
+            return {"suggestions": [], "preselect": None, "elsewhere": []}
+        key = ("child", level, str(hoped_parent), label_key(value))
+        if key not in self.cache:
+            result = taxonomy.suggest(db, self.provider_id, self.subject_id, level, UUID(str(hoped_parent)), value)
+            if result["match"] is not None:                       # it exists under that record: that is the suggestion
+                result["candidates"], result["preselect"] = [(result["match"], 1.0, result["match"].name)], result["match"]
+            self.cache[key] = taxonomy.suggestion_payload(result)
+        return self.cache[key]
+
     def resolve(self, db: Session, level: str, parent_id, value: str):
         """(node or None, problem) for one value at one place in the hierarchy. problem: None when matched or acceptable as plain
         text (a non-strict list without records here), else {suggestions, preselect, elsewhere} for TAXONOMY_UNMATCHED."""
@@ -218,6 +234,12 @@ class TaxonomyContext:
         return self.cache[key]
 
 
+def issue_key(level: str, parent_id, parent_key: str | None, value: str) -> str:
+    """The identity of one unmatched value: its place (the matched parent record, or - when the parent is itself unmatched - the key
+    of that parent's issue) and its normalised name. Matched-parent keys equal TaxonomyContext.mapping_key."""
+    return TaxonomyContext.mapping_key(level, parent_id, value) if parent_key is None else f"{level}|~{parent_key}|{label_key(value)}"
+
+
 def _check_taxonomy(db: Session, row: BulkImportRow, ctx: TaxonomyContext | None, errors: list[dict]) -> None:
     """Resolve Chapter > Topic > Subtopic; unmatched values become errors carrying suggestions and what to resolve. Without a
     context the labels are only checked as labels."""
@@ -225,7 +247,8 @@ def _check_taxonomy(db: Session, row: BulkImportRow, ctx: TaxonomyContext | None
     if ctx is None:
         _check_plain_labels(row, errors)
         return
-    parent = None
+    parent = None                                    # the matched record above this level
+    parent_key = hoped = None                        # once a level is unmatched: its issue key, and the record it most likely means
     for level, column, link in (("CHAPTER", "chapter", "chapter_id"), ("TOPIC", "topic", "topic_id"), ("SUBTOPIC", "subtopic", "subtopic_id")):
         value = row.data.get(column, "")
         if not value:
@@ -234,21 +257,29 @@ def _check_taxonomy(db: Session, row: BulkImportRow, ctx: TaxonomyContext | None
             if level == "TOPIC" and row.data.get("subtopic"):
                 errors.append(error("subtopic", "A subtopic needs its topic."))
             return
-        if level != "CHAPTER" and parent is None:
-            return                                   # the parent is unmatched: that error already explains the row
         try:
             label_key(value)
         except ValueError as exc:
             errors.append(error(column, f"{column.capitalize()} {exc}."))
             return
+        if parent_key is not None:
+            # the level above is unmatched: this value is reported too, under it, so that everything of the row is resolved together
+            problem = ctx.child_problem(db, level, hoped, value)
+            if problem is None:                      # plain text here: nothing to resolve, and nothing deeper either
+                return
+            errors.append(error(column, f"“{value}” is not a {level.lower()} of this subject yet.", code="TAXONOMY_UNMATCHED",
+                                level=level, value=value, parent_id=None, parent_key=parent_key, **problem))
+            parent_key, hoped = issue_key(level, None, parent_key, value), problem["preselect"]
+            continue
         node, problem = ctx.resolve(db, level, parent, value)
         if node is None and problem is None:         # plain text is fine here (no platform records at this place yet)
             _check_plain_labels(row, errors)
             return
         if node is None:
             errors.append(error(column, f"“{value}” is not a {level.lower()} of this subject yet.", code="TAXONOMY_UNMATCHED",
-                                level=level, value=value, parent_id=str(parent) if parent else None, **problem))
-            return
+                                level=level, value=value, parent_id=str(parent) if parent else None, parent_key=None, **problem))
+            parent_key, hoped = issue_key(level, parent, None, value), problem["preselect"]
+            continue
         setattr(row, link, node.node_id)
         parent = node.node_id
 

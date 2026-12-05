@@ -136,6 +136,15 @@ class ResolutionIn(Strict):
     allow_similar: bool = False               # CREATE only: confirm that a value close to an existing name (SIMILAR_NAME, 409) is different
 
 
+class BatchItemIn(ResolutionIn):
+    """One decision of a batch. `parent_key`: the `key` of the issue of its (still unmatched) parent, given instead of `parent_id`."""
+    parent_key: str | None = Field(default=None, max_length=1000)
+
+
+class BatchIn(Strict):
+    items: list[BatchItemIn] = Field(min_length=1, max_length=500)
+
+
 # ------------------------------------------------------------------ helpers
 
 def _stored_ip(p: Principal) -> str | None:
@@ -495,8 +504,10 @@ def taxonomy_issues(job_id: UUID, p: Principal = Depends(get_principal), db: Ses
         for e in row.errors or []:
             if e.get("code") != "TAXONOMY_UNMATCHED":
                 continue
-            key = (e["level"], e.get("parent_id"), rules.label_key(e["value"]))
+            key = (e["level"], e.get("parent_id"), e.get("parent_key"), rules.label_key(e["value"]))
             item = issues.setdefault(key, {"level": e["level"], "value": e["value"], "parent_id": e.get("parent_id"),
+                                           "parent_key": e.get("parent_key"),
+                                           "key": rules.issue_key(e["level"], e.get("parent_id"), e.get("parent_key"), e["value"]),
                                            "suggestions": e.get("suggestions", []), "preselect": e.get("preselect"),
                                            "elsewhere": e.get("elsewhere", []), "may_manage": may_manage, "rows": 0, "example_rows": []})
             item["rows"] += 1
@@ -553,6 +564,83 @@ def resolve_taxonomy(job_id: UUID, body: ResolutionIn, p: Principal = Depends(ge
     _audit(db, p, "bulk_import.taxonomy", job, resolution=body.action, level=body.level, value=body.value, node_id=str(node.node_id),
            remembered=body.remember, alias_requested=requested)
     return _out(job)
+
+
+@router.post("/bulk-imports/{job_id}/taxonomy-resolutions/batch")
+def resolve_taxonomy_batch(job_id: UUID, body: BatchIn, p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+    """Decide many unmatched values at once, then validate the preview ONCE. Every decision that is valid is applied and the rest are
+    reported (partial apply: one doubtful name does not hold back the others). Chapters are handled before topics and topics before
+    subtopics, so a topic can name its chapter's decision (`parent_key`) even though that chapter is only being mapped or created now."""
+    job = _job(db, p, job_id, lock=True)
+    if job.status not in EDITABLE:
+        raise api_error(409, "NOT_EDITABLE", "Taxonomy values can be resolved only while the preview is shown.")
+    manager = taxonomy_routes.may_manage(p, job.provider_id)
+    mappings = dict(job.taxonomy_mappings or {})
+    resolved: dict[str, QuestionTaxonomyNode] = {}          # issue key -> the record it now means (for the decisions below it)
+    results: list[dict] = []
+    done: list[dict] = []
+    denied = False
+    level_order = {"CHAPTER": 0, "TOPIC": 1, "SUBTOPIC": 2}
+    for item in sorted(body.items, key=lambda i: level_order[i.level]):
+        key = rules.issue_key(item.level, item.parent_id, item.parent_key, item.value)
+
+        def refuse(code: str, message: str, key: str = key) -> None:
+            results.append({"key": key, "ok": False, "code": code, "message": message})
+
+        parent_id = item.parent_id
+        if item.parent_key is not None:
+            parent = resolved.get(item.parent_key)
+            if parent is None:
+                refuse("PARENT_UNRESOLVED", "Choose its parent first.")
+                continue
+            parent_id = parent.node_id
+        if item.action != "MAP" and not manager:
+            denied = True
+            refuse("FORBIDDEN", "Only an administrator of this list may approve aliases or create records. Choose a record instead "
+                                "and tick “Remember this spelling” to ask them.")
+            continue
+        node = None
+        if item.action in ("MAP", "ALIAS"):
+            node = db.get(QuestionTaxonomyNode, item.node_id) if item.node_id else None
+            if (node is None or node.provider_id not in {job.provider_id, None} or node.subject_id != job.subject_id
+                    or node.level != item.level or node.parent_id != parent_id or node.status != "ACTIVE"):
+                refuse("INVALID_NODE", "Choose an active record of this subject at the same place in the hierarchy.")
+                continue
+            if item.action == "ALIAS" and not taxonomy_routes.may_manage(p, node.provider_id):
+                refuse("FORBIDDEN", "Only platform administrators approve other spellings of a platform record.")
+                continue
+        try:
+            if item.action == "MAP":
+                mappings[rules.TaxonomyContext.mapping_key(item.level, parent_id, item.value)] = str(node.node_id)
+                if item.remember and taxonomy_routes.may_manage(p, node.provider_id):
+                    if taxonomy.find(db, job.provider_id, job.subject_id, item.level, parent_id, item.value)[0] is None:
+                        taxonomy.add_alias(db, node, item.value, p.staff_id, _stored_ip(p))
+                elif item.remember:
+                    taxonomy.request_alias(db, node, item.value, p.staff_id, "BULK_UPLOAD", str(job.job_id))
+            elif item.action == "ALIAS":
+                taxonomy.add_alias(db, node, item.value, p.staff_id, _stored_ip(p))
+            else:
+                node = taxonomy.create_node(db, provider_id=job.provider_id, subject_id=job.subject_id, level=item.level,
+                                            parent_id=parent_id, name=item.value, staff_id=p.staff_id, ip=_stored_ip(p),
+                                            allow_similar=item.allow_similar)
+        except taxonomy.TaxonomyError as exc:               # raised before anything is written for this decision
+            refuse(exc.code, exc.message)
+            continue
+        resolved[key] = node
+        results.append({"key": key, "ok": True})
+        done.append({"level": item.level, "value": item.value, "resolution": item.action, "node_id": str(node.node_id),
+                     "remembered": item.remember})
+    if done:
+        job.taxonomy_mappings = mappings
+        job.status = "VALIDATE_QUEUED"
+    db.commit()
+    if denied:
+        audit.record(db, "authz.denied", "DENIED", actor=p.staff_id, ip=p.ip, provider_id=job.provider_id,
+                     details={"permission": "taxonomy.manage", "bulk_import_id": str(job_id), "action": "BATCH"})
+    if done:
+        _audit(db, p, "bulk_import.taxonomy_batch", job, applied=len(done), refused=len(results) - len(done), resolutions=done)
+    db.refresh(job)
+    return {"job": _out(job), "results": results, "applied": len(done)}
 
 
 @router.post("/bulk-imports/{job_id}/revalidate", response_model=JobOut)

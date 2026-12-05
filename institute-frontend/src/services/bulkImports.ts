@@ -42,7 +42,7 @@ export type ImportRow = {
   content_format: "TEXT" | "IMAGE" | "TEXT_WITH_IMAGE"; question_id: string | null;
 };
 export type TaxonomyLevel = "CHAPTER" | "TOPIC" | "SUBTOPIC";
-export type TaxonomyIssue = { level: TaxonomyLevel; value: string; parent_id: string | null; suggestions: Suggestion[]; rows: number;
+export type TaxonomyIssue = { key: string; parent_key: string | null; level: TaxonomyLevel; value: string; parent_id: string | null; suggestions: Suggestion[]; rows: number;
   example_rows: number[];
   preselect?: string | null;        // the one clearly meant: shown chosen, still confirmed by the person
   elsewhere?: Suggestion[];         // the same name at another place of the tree
@@ -51,6 +51,10 @@ export type TaxonomyIssue = { level: TaxonomyLevel; value: string; parent_id: st
 export type TaxonomyNode = { node_id: string; parent_id: string | null; level: TaxonomyLevel; name: string; status: string };
 export type Resolution = { level: TaxonomyLevel; value: string; parent_id: string | null; action: "MAP" | "ALIAS" | "CREATE"; node_id?: string;
   remember?: boolean; allow_similar?: boolean };
+/** One decision of a batch; `parent_key`: the issue of its parent when that is still unmatched (resolved in the same batch). */
+export type BatchItem = Resolution & { parent_key?: string | null };
+export type BatchResult = { key: string; ok: boolean; code?: string; message?: string };
+export type BatchAnswer = { job: ImportJob; results: BatchResult[]; applied: number };
 
 /** Files the server accepts, and its default size limit (BULK_IMPORT_MAX_BYTES). Checked here only to give an early message. */
 export const ACCEPTED_EXTENSIONS = [".xlsx", ".docx"];
@@ -108,9 +112,10 @@ export const jobPath = (jobId: string) => `${base}/${encodeURIComponent(jobId)}`
 export const rowsPath = (jobId: string, status: string, page: number) =>
   `${jobPath(jobId)}/rows?page=${page}&page_size=25${status ? `&status=${status}` : ""}`;
 export const taxonomyIssuesPath = (jobId: string) => `${jobPath(jobId)}/taxonomy-issues`;
-/** Every record of the subject (all levels), to name parents and offer records to map to. No provider: the platform list. */
+/** Every record of the subject (all levels) the import may map to: the provider's own and the platform's (which a provider's import
+ * may also use), to name parents and offer records. No provider: the platform list. */
 export const taxonomyNodesPath = (providerId: string | null, subjectId: string) =>
-  `/api/v1/question-taxonomy/nodes?subject_id=${encodeURIComponent(subjectId)}${providerId ? `&provider_id=${encodeURIComponent(providerId)}` : ""}`;
+  `/api/v1/question-taxonomy/nodes?subject_id=${encodeURIComponent(subjectId)}${providerId ? `&provider_id=${encodeURIComponent(providerId)}&include_platform=true` : ""}`;
 
 /** A preview picture's address: the authenticated API endpoint the server returned (never a storage URL built here). */
 export const imageSrc = (url: string) => `${API_URL}${url}`;
@@ -120,8 +125,9 @@ export const correctRow = (jobId: string, rowNo: number, changes: Partial<RowDat
 /** R1: a KEY_CONFLICT row is imported as a SEPARATE question; the existing question and its key are never changed (audited). */
 export const importAnyway = (jobId: string, rowNo: number) =>
   api<ImportRow>(`${jobPath(jobId)}/rows/${rowNo}/import-anyway`, { method: "POST" });
-export const resolveTaxonomy = (jobId: string, resolution: Resolution) =>
-  api<ImportJob>(`${jobPath(jobId)}/taxonomy-resolutions`, { method: "POST", body: resolution });
+/** Decide many unmatched names at once; the server applies the valid ones, reports the rest, and checks the file once. */
+export const resolveTaxonomyBatch = (jobId: string, items: BatchItem[]) =>
+  api<BatchAnswer>(`${jobPath(jobId)}/taxonomy-resolutions/batch`, { method: "POST", body: { items } });
 export const revalidate = (jobId: string) => api<ImportJob>(`${jobPath(jobId)}/revalidate`, { method: "POST" });
 export const confirmImport = (jobId: string) => api<ImportJob>(`${jobPath(jobId)}/confirm`, { method: "POST" });
 export const cancelImport = (jobId: string) => api<ImportJob>(`${jobPath(jobId)}/cancel`, { method: "POST" });

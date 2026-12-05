@@ -17,7 +17,7 @@ from openpyxl.drawing.image import Image as XLImage
 from institute_common.core.roles import Role
 from institute_common.database import utcnow
 from institute_common.models.bulk_import import BulkImportJob, BulkImportRow
-from institute_common.models.papers import Question, QuestionImageAsset, QuestionVersion
+from institute_common.models.papers import Question, QuestionImageAsset, QuestionTaxonomyNode, QuestionVersion
 from institute_common.objectstore import LocalObjectStore, set_object_store
 from inst_paper.services import bulk_import, taxonomy
 from tests.test_question_images import png
@@ -308,7 +308,8 @@ def test_unmatched_taxonomy_is_resolved_only_by_taxonomy_managers(client, world,
                                              q(stem="Third?", chapter="Optics", topic="")])).json()["job_id"]
     work(db_factory, store)
     issues = client.get(f"{API}/bulk-imports/{job_id}/taxonomy-issues", headers=bi["h"]()).json()
-    assert [(i["level"], i["value"], i["rows"]) for i in issues] == [("CHAPTER", "Newton Laws", 2), ("CHAPTER", "Optics", 1)]
+    assert [(i["level"], i["value"], i["rows"]) for i in issues] == [("CHAPTER", "Newton Laws", 2), ("CHAPTER", "Optics", 1),
+                                                                      ("TOPIC", "Force", 2)]      # a topic is listed under its unmatched chapter
     url = f"{API}/bulk-imports/{job_id}/taxonomy-resolutions"
     alias = {"level": "CHAPTER", "value": "Newton Laws", "action": "ALIAS", "node_id": str(bi["chapter"])}
     assert client.post(url, json=alias, headers=bi["h"]("ba")).status_code == 403                 # branch admin: no taxonomy.manage
@@ -735,3 +736,64 @@ def test_creating_a_value_close_to_an_existing_name_during_import_must_be_confir
     r = client.post(url, json=body, headers=bi["h"]())
     assert r.status_code == 409 and r.json()["detail"]["code"] == "SIMILAR_NAME" and "Laws of Motion" in r.json()["detail"]["message"]
     assert client.post(url, json={**body, "allow_similar": True}, headers=bi["h"]()).status_code == 200
+
+
+def _issue(issues, level, value):
+    return next(i for i in issues if i["level"] == level and i["value"] == value)
+
+
+def test_a_chapter_with_its_topics_is_resolved_in_one_batch_and_checked_once(client, world, bi, db_factory, store):
+    job_id = upload(client, world, bi, xlsx([q(chapter="Law of Motions", topic="Force"),
+                                             q(stem="Second?", chapter="Optics", topic="Lenses"),
+                                             q(stem="Third?", chapter="Law of Motions", topic="Brand new topic")])).json()["job_id"]
+    work(db_factory, store)
+    issues = client.get(f"{API}/bulk-imports/{job_id}/taxonomy-issues", headers=bi["h"]()).json()
+    law, optics = _issue(issues, "CHAPTER", "Law of Motions"), _issue(issues, "CHAPTER", "Optics")
+    force, lenses = _issue(issues, "TOPIC", "Force"), _issue(issues, "TOPIC", "Lenses")
+    assert force["parent_key"] == law["key"] and force["parent_id"] is None and lenses["parent_key"] == optics["key"]
+    assert law["parent_key"] is None and law["preselect"] == str(bi["chapter"])
+    with db_factory() as db:
+        force_node = db.query(QuestionTaxonomyNode).filter_by(level="TOPIC", name="Force").one().node_id
+    assert force["preselect"] == str(force_node)             # judged under the chapter its parent most likely means
+
+    def item(i, action, **kw):
+        return {"level": i["level"], "value": i["value"], "parent_id": i["parent_id"], "parent_key": i["parent_key"], "action": action, **kw}
+
+    batch = [item(lenses, "CREATE"), item(force, "MAP", node_id=str(force_node)), item(optics, "CREATE"),
+             item(law, "MAP", node_id=str(bi["chapter"])),
+             item(_issue(issues, "TOPIC", "Brand new topic"), "MAP", node_id=str(uuid4()))]       # one doubtful decision
+    r = client.post(f"{API}/bulk-imports/{job_id}/taxonomy-resolutions/batch", json={"items": batch}, headers=bi["h"]())
+    assert r.status_code == 200
+    body = r.json()
+    assert body["applied"] == 4 and body["job"]["status"] == "VALIDATE_QUEUED"
+    refused = [x for x in body["results"] if not x["ok"]]
+    assert [(x["code"]) for x in refused] == ["INVALID_NODE"]
+    work(db_factory, store)                                   # ONE check of the file covers all four decisions
+    rows = all_rows(client, bi, job_id)
+    assert [r["status"] for r in rows] == ["VALID", "VALID", "INVALID"]
+    left = client.get(f"{API}/bulk-imports/{job_id}/taxonomy-issues", headers=bi["h"]()).json()
+    assert [(i["level"], i["value"], i["parent_id"]) for i in left] == [("TOPIC", "Brand new topic", str(bi["chapter"]))]
+    with db_factory() as db:
+        assert db.query(QuestionTaxonomyNode).filter_by(level="TOPIC", name="Lenses").one().parent_id is not None
+
+
+def test_a_batch_applies_what_it_may_and_reports_the_rest(client, world, bi, db_factory, store):
+    job_id = upload(client, world, bi, xlsx([q(chapter="Law of Motions", topic="Force"), q(stem="Second?", chapter="Optics", topic="Lenses")]),
+                    who="ba").json()["job_id"]
+    work(db_factory, store)
+    h = bi["h"]("ba")
+    issues = client.get(f"{API}/bulk-imports/{job_id}/taxonomy-issues", headers=h).json()
+    law, optics, lenses = _issue(issues, "CHAPTER", "Law of Motions"), _issue(issues, "CHAPTER", "Optics"), _issue(issues, "TOPIC", "Lenses")
+    batch = [{"level": "CHAPTER", "value": "Law of Motions", "parent_id": None, "action": "MAP", "node_id": str(bi["chapter"])},
+             {"level": "CHAPTER", "value": "Optics", "parent_id": None, "action": "CREATE"},        # a Branch Admin may not create
+             {"level": "TOPIC", "value": "Lenses", "parent_id": None, "parent_key": optics["key"], "action": "CREATE"}]
+    url = f"{API}/bulk-imports/{job_id}/taxonomy-resolutions/batch"
+    body = client.post(url, json={"items": batch}, headers=h).json()
+    assert body["applied"] == 1
+    codes = {x["key"]: x.get("code") for x in body["results"]}
+    assert codes[optics["key"]] == "FORBIDDEN" and codes[lenses["key"]] == "PARENT_UNRESOLVED"   # its chapter was not created
+    assert codes[law["key"]] is None
+    # while the check runs nothing more can be resolved, and an empty batch is refused
+    assert client.post(url, json={"items": batch}, headers=h).status_code == 409
+    assert client.post(url, json={"items": []}, headers=h).status_code == 422
+

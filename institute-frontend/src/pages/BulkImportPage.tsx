@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ImportPreview, TaxonomyIssues } from "../components/bulkImportPreview";
+import { ImportPreview, TaxonomyIssues, type Failure } from "../components/bulkImportPreview";
 import { ImportTemplateDownloads } from "../components/importTemplates";
 import { Alert, Button, Card, ConfirmDialog, DataTable, EmptyState, PageHeader, Pagination, SelectField, Spinner, StatCard, StatusBadge } from "../components/ui";
 import { useAction, useApi } from "../hooks/useApi";
@@ -230,6 +230,7 @@ export function BulkImportJobPage() {
   const data = job.data;
   const working = !!data && WORKING.includes(data.status);
   const { reload, loading } = job;
+  const [failures, setFailures] = useState<Failure[]>([]);       // names the last batch could not apply, shown again after the check
 
   // Refresh the status only while the worker is processing this job; stop as soon as it needs the user or has ended. The next
   // refresh is scheduled after EVERY completed one - also when nothing changed (a job still waiting for the worker), which the
@@ -261,7 +262,7 @@ export function BulkImportJobPage() {
       <Steps active={currentStep(data)} />
       <div className="stack">
         <JobSummary job={data} onChanged={reload} />
-        {data.status === "PREVIEW" && <TaxonomyIssues job={data} onResolved={reload} />}
+        {data.status === "PREVIEW" && <TaxonomyIssues job={data} failures={failures} onResolved={(f) => { setFailures(f); reload(); }} />}
         {(data.status === "PREVIEW" || FINISHED.includes(data.status) || data.status === "IMPORTING" || data.status === "IMPORT_QUEUED")
           && data.total_rows > 0 && data.status !== "EXPIRED" && data.status !== "CANCELLED" && (
           <ImportPreview job={data} onRowChanged={reload} />

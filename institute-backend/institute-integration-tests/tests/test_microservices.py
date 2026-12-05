@@ -361,7 +361,7 @@ NEW_ROUTES = {
     ("GET", f"{API}/bulk-imports/targets"),       # three-scope import targets (THREE_SCOPE_QUESTION_BANK_PLAN.md)
     ("GET", f"{API}/bulk-imports/{{job_id}}/rows"), ("PATCH", f"{API}/bulk-imports/{{job_id}}/rows/{{row_no}}"),
     ("GET", f"{API}/bulk-imports/{{job_id}}/images/{{sha256}}"), ("GET", f"{API}/bulk-imports/{{job_id}}/taxonomy-issues"),
-    ("POST", f"{API}/bulk-imports/{{job_id}}/taxonomy-resolutions"), ("POST", f"{API}/bulk-imports/{{job_id}}/revalidate"),
+    ("POST", f"{API}/bulk-imports/{{job_id}}/taxonomy-resolutions"), ("POST", f"{API}/bulk-imports/{{job_id}}/taxonomy-resolutions/batch"), ("POST", f"{API}/bulk-imports/{{job_id}}/revalidate"),
     ("POST", f"{API}/bulk-imports/{{job_id}}/confirm"), ("POST", f"{API}/bulk-imports/{{job_id}}/cancel"),
     ("GET", f"{API}/bulk-imports/{{job_id}}/report.csv"),
     # MSQ / NAT (QUESTION_TYPES_ARCHITECTURE.md): R1 "Import anyway" for a KEY_CONFLICT row, and the question-level analysis
