@@ -197,13 +197,23 @@ function TestAttemptPage() {
     };
   }, [questions]);
 
+  // All questions in the order the student meets them: subject by subject, in the order of the subject tabs.
+  // Question numbers and "Save & Next" both follow this one list, so they always agree.
+  const orderedQuestions = useMemo(() => {
+    const subjectOrder = sections.slice(1);                         // sections[0] is "All Sections"
+    const rank = (q: Question) => { const i = subjectOrder.indexOf(q.section); return i === -1 ? subjectOrder.length : i; };
+    return [...questions].sort((a, b) => rank(a) - rank(b));        // stable: questions of one subject keep their order
+  }, [questions, sections]);
+
+  // Numbering continues across subjects: 30 Biology questions, then Physics starts at 31.
+  const questionNumbers = useMemo(() => new Map(orderedQuestions.map((q, i) => [q.id, i + 1])), [orderedQuestions]);
+
   const visibleQuestions = useMemo(() => {
-    if (selectedSection === "All Sections") return questions;
-    return questions.filter((q) => q.section === selectedSection);
-  }, [questions, selectedSection]);
+    if (selectedSection === "All Sections") return orderedQuestions;
+    return orderedQuestions.filter((q) => q.section === selectedSection);
+  }, [orderedQuestions, selectedSection]);
 
   const currentQuestion = questions.find((q) => q.id === currentQuestionId);
-  const currentVisibleIndex = visibleQuestions.findIndex((q) => q.id === currentQuestionId);
 
   // --- Load Test & Attempt ---
   useEffect(() => {
@@ -466,14 +476,21 @@ function TestAttemptPage() {
     moveToNextQuestion();
   }
 
+  // Position of the open question among ALL questions (not only the open subject), so Next / Previous can cross subjects.
+  const currentOrderIndex = orderedQuestions.findIndex((q) => q.id === currentQuestionId);
+
+  function goToQuestion(question: Question) {
+    setCurrentQuestionId(question.id);
+    // When a subject tab is open, follow the question into its subject (a subject without a paper has no questions, so it is skipped).
+    if (selectedSection !== "All Sections") setSelectedSection(question.section);
+  }
+
   function moveToNextQuestion() {
-    if (currentVisibleIndex >= 0 && currentVisibleIndex < visibleQuestions.length - 1) {
-      setCurrentQuestionId(visibleQuestions[currentVisibleIndex + 1].id);
-    }
+    if (currentOrderIndex >= 0 && currentOrderIndex < orderedQuestions.length - 1) goToQuestion(orderedQuestions[currentOrderIndex + 1]);
   }
 
   function moveToPreviousQuestion() {
-    if (currentVisibleIndex > 0) setCurrentQuestionId(visibleQuestions[currentVisibleIndex - 1].id);
+    if (currentOrderIndex > 0) goToQuestion(orderedQuestions[currentOrderIndex - 1]);
   }
 
   function handleSaveAndNext() {
@@ -695,8 +712,9 @@ function TestAttemptPage() {
           <>
           <div className="test-attempt-question-header">
             <div>
-              <span>Question {currentVisibleIndex + 1}</span>
-              <strong>Question {currentVisibleIndex + 1} of {visibleQuestions.length}</strong>
+              {/* e.g. "Question 5 of 90 | MCQ" on the left, "+4 / -1" on the right */}
+              <span>Question {questionNumbers.get(currentQuestion.id)} of {orderedQuestions.length} | {currentQuestion.kind}</span>
+              <strong className="test-attempt-question-marks">+{currentQuestion.marks} / -{currentQuestion.negativeMarks}</strong>
             </div>
           </div>
 
@@ -764,11 +782,10 @@ function TestAttemptPage() {
                     <input type="checkbox" value={option.letter} checked={chosen} onChange={toggle} />
                     <span className="option-checkbox" />
                     <span className="option-letter">{option.letter}.</span>
-                    {option.image ? (
+                    {option.text && <MathText text={option.text} />}
+                    {option.image && (
                       <img className="test-attempt-option-image" src={`${TEST_API_URL}/tests/${currentTestId}/images/${option.image}`}
                         alt={`Option ${option.letter} picture`} />
-                    ) : (
-                      <MathText text={option.text} />
                     )}
                   </label>
                 );
@@ -788,14 +805,13 @@ function TestAttemptPage() {
                   <span className="option-radio" />
                   <span className="option-letter">{option.letter}.</span>
 
-                  {option.image ? (
+                  {option.text && <MathText text={option.text} />}
+                  {option.image && (
                     <img
                       className="test-attempt-option-image"
                       src={`${TEST_API_URL}/tests/${currentTestId}/images/${option.image}`}
                       alt={`Option ${option.letter} picture`}
                     />
-                  ) : (
-                    <MathText text={option.text} />
                   )}
                 </label>
               ))}
@@ -807,10 +823,10 @@ function TestAttemptPage() {
             <button type="button" className="secondary-button" onClick={handleMarkForReview}>Mark for Review</button>
 
             <div className="test-attempt-navigation-right">
-              <button type="button" className="secondary-button" disabled={currentVisibleIndex <= 0} onClick={moveToPreviousQuestion}>
+              <button type="button" className="secondary-button" disabled={currentOrderIndex <= 0} onClick={moveToPreviousQuestion}>
                 Previous
               </button>
-              <button type="button" className="primary-button" onClick={handleSaveAndNext} disabled={currentVisibleIndex < 0 || currentVisibleIndex === visibleQuestions.length - 1}>
+              <button type="button" className="primary-button" onClick={handleSaveAndNext} disabled={currentOrderIndex < 0 || currentOrderIndex === orderedQuestions.length - 1}>
                 Save & Next
               </button>
             </div>
@@ -857,14 +873,14 @@ function TestAttemptPage() {
               <span>{visibleQuestions.length} Questions</span>
             </div>
             <div className="question-palette">
-              {visibleQuestions.map((question, index) => (
+              {visibleQuestions.map((question) => (
                 <button
                   key={question.id}
                   type="button"
                   className={`palette-question ${question.status} ${question.id === currentQuestion.id ? "current" : ""}`}
                   onClick={() => setCurrentQuestionId(question.id)}
                 >
-                  {index + 1}
+                  {questionNumbers.get(question.id)}
                 </button>
               ))}
             </div>

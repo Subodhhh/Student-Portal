@@ -481,8 +481,6 @@ def create_question(body: QuestionIn, p: Principal = Depends(get_principal), db:
                 links[f"option_{o['id'].lower()}"] = UUID(str(o["image"]))
             except ValueError:
                 raise api_error(422, "PICTURE_NOT_ALLOWED", f"Option {o['id']} names an unknown picture.")
-            if o.get("text"):
-                raise api_error(422, "OPTION_TEXT_AND_PICTURE", f"Option {o['id']} has a picture, so leave its text empty.")
     pictures = {c: getattr(body, c) for c in IMAGE_FIELD_COLUMNS.values() if getattr(body, c)}
     if body.question_type == qtypes.MCQ:
         _picture_rule(content, pictures)
@@ -538,7 +536,7 @@ def _pictures_of(qv: QuestionVersion | None) -> dict:
 
 def _picture_rule(content: dict, pictures: dict) -> None:
     """The template rule for every way a question version is written: the question has its text, its picture or both (a text
-    question needs at least 3 characters); each option has its text or its picture, never both and never neither."""
+    question needs at least 3 characters); each option has its text, its picture or both, never neither."""
     stem = (content.get("stem") or "").strip()
     if not stem and "stem_image_id" not in pictures:
         raise api_error(422, "QUESTION_EMPTY", "The question needs its text or its picture.")
@@ -546,8 +544,6 @@ def _picture_rule(content: dict, pictures: dict) -> None:
         raise api_error(422, "QUESTION_TOO_SHORT", "The question text is too short.")
     for k in "abcd":
         text, picture = (content.get(f"option_{k}") or "").strip(), f"option_{k}_image_id" in pictures
-        if text and picture:
-            raise api_error(422, "OPTION_TEXT_AND_PICTURE", f"Option {k.upper()} has a picture, so leave its text empty.")
         if not text and not picture:
             raise api_error(422, "OPTION_EMPTY", f"Option {k.upper()} needs its text or its picture.")
 
@@ -764,7 +760,7 @@ def search_questions(
     stmt = (select(Question, QuestionVersion)
             .join(latest, latest.c.question_id == Question.question_id)
             .join(QuestionVersion, (QuestionVersion.question_id == Question.question_id) & (QuestionVersion.version_no == latest.c.n))
-            .where(_question_visibility(p, db, scope, provider_id, branch_id)))
+            .where(_question_visibility(p, db, scope, provider_id, branch_id), Question.paper_only.is_(False)))
     if status != "ALL":
         stmt = stmt.where(Question.status == status)
     if origin == "PROVIDER_WIDE":
@@ -1857,6 +1853,47 @@ def revise_paper(pv_id: UUID, body: RevisionIn, p: Principal = Depends(get_princ
                                      "after": str(merged[pos][k]) if merged[pos][k] is not None else None}
                                     for pos in sorted(changed) for k in merged[pos] if merged[pos][k] != getattr(current[pos], k)]})
     return nv
+
+
+class CopyQuestionsIn(BaseModel):
+    positions: list[int] = Field(min_length=1, max_length=500)
+
+
+@router.post("/paper-versions/{pv_id}/copy-questions", status_code=201)
+def copy_questions(pv_id: UUID, body: CopyQuestionsIn, p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+    """Copies the chosen questions (by position) of a stored paper into NEW paper-owned questions in the same scope, branch and subject:
+    the copies are independent (editing one never changes the source), keep a link to the original, and stay out of the question bank.
+    Returns their question ids, ready for POST /papers."""
+    v, paper = _pv(db, pv_id)
+    _scope(p, "paper.create", paper, db, owner_only_for_teachers=True)
+    rows = dict(db.execute(select(PaperVersionQuestion.position, QuestionVersion).join(
+        QuestionVersion, QuestionVersion.question_version_id == PaperVersionQuestion.question_version_id)
+        .where(PaperVersionQuestion.paper_version_id == pv_id)).all())
+    missing = sorted(set(body.positions) - set(rows))
+    if missing:
+        raise api_error_detail(422, "INVALID_POSITION", f"This paper has no question {missing[0]}.", positions=missing)
+    ids = []
+    for pos in dict.fromkeys(body.positions):
+        old = rows[pos]
+        source = db.get(Question, old.question_id)
+        copy = Question(scope=paper.scope, provider_id=paper.provider_id, branch_id=paper.branch_id, subject_id=paper.subject_id,
+                        owner_staff_id=p.staff_id, forked_from_question_id=source.question_id, paper_only=True,
+                        question_type=source.question_type, **{k: getattr(source, k) for k in CLASSIFICATION})
+        taxonomy.link_question(db, copy)
+        db.add(copy)
+        db.flush()
+        fields = {c.name: getattr(old, c.name) for c in QuestionVersion.__table__.columns
+                  if c.name not in ("question_version_id", "question_id", "version_no", "created_by", "created_at")}
+        new = QuestionVersion(question_id=copy.question_id, version_no=1, created_by=p.staff_id, **fields)
+        db.add(new)
+        db.flush()
+        db.add_all([QuestionVersionAsset(question_version_id=new.question_version_id, role=a.role, asset_id=a.asset_id)
+                    for a in db.scalars(select(QuestionVersionAsset).where(QuestionVersionAsset.question_version_id == old.question_version_id))])
+        ids.append(str(copy.question_id))
+    db.commit()
+    audit.record(db, "paper.copy_questions", "SUCCESS", actor=p.staff_id, target_type="paper_version", target_id=pv_id,
+                 provider_id=paper.provider_id, branch_id=paper.branch_id, ip=p.ip, details={"positions": body.positions, "copies": len(ids)})
+    return {"question_ids": ids}
 
 
 def owns_for_versioning(p: Principal, q: Question, paper: Paper) -> bool:

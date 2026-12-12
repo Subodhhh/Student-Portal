@@ -59,6 +59,7 @@ class QuestionIn(BaseModel):
     content: dict | None = None
     key: dict | None = None
     scheme: str | None = Field(default=None, max_length=30)
+    explanation: str | None = Field(default=None, max_length=5000)     # the solution: shown only in the review after submit
     marks: Marks = Field(ge=0, le=MAX_QUESTION_MARKS)
     negative_marks: Marks = Field(ge=0, le=MAX_QUESTION_MARKS)
     paper_id: uuid.UUID | None = None         # a Global Test with paper choice: the contribution (Institute submission id)
@@ -178,8 +179,8 @@ def _check_questions(body) -> None:
         if not q.text.strip() and "question" not in q.images:
             raise HTTPException(status_code=422, detail="Each question needs its text or its picture")
         for k in "ABCD":
-            if bool(q.options[k].strip()) == (k in q.images):
-                raise HTTPException(status_code=422, detail=f"Option {k} needs exactly one of its text or its picture")
+            if not q.options[k].strip() and k not in q.images:
+                raise HTTPException(status_code=422, detail=f"Option {k} needs its text or its picture")
 
 
 def _check_typed(q) -> None:
@@ -250,7 +251,7 @@ def _store(db: Session, body, sections: list | None, student_ids, extra_rows=())
             question_type=q.type if typed else "MCQ",        # MCQ rows keep exactly the value they always had
             option_a=None if typed else q.options["A"], option_b=None if typed else q.options["B"],
             option_c=None if typed else q.options["C"], option_d=None if typed else q.options["D"],
-            correct_answer="" if typed else q.correct, marks=q.marks, negative_marks=q.negative_marks,
+            correct_answer="" if typed else q.correct, explanation=q.explanation, marks=q.marks, negative_marks=q.negative_marks,
             content=q.content if typed else None, answer_key=q.key if typed else None, scheme=q.scheme if typed else None,
             **{column: q.images.get(field) for field, column in IMAGE_FIELDS.items()},
         ))

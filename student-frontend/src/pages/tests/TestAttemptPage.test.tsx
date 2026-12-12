@@ -76,6 +76,31 @@ describe("Global Test attempt", () => {
   });
 });
 
+describe("Question header and moving between subjects", () => {
+  it("numbers questions across subjects and shows the type and marks next to the number", async () => {
+    renderAttempt();
+    await begin();
+    fireEvent.click(screen.getByRole("button", { name: "Physics" }));
+    expect(screen.getByText("Question 1 of 2 | MCQ")).toBeTruthy();
+    expect(screen.getByText("+4 / -1")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Chemistry" }));
+    expect(screen.getByText("Question 2 of 2 | MCQ")).toBeTruthy();          // Chemistry continues after Physics, it does not restart at 1
+  });
+
+  it("Save & Next on the last question of a subject opens the first question of the next subject, and Previous comes back", async () => {
+    renderAttempt();
+    await begin();
+    fireEvent.click(screen.getByRole("button", { name: "Physics" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save & Next" }));
+    expect(screen.getByText("Chemistry question q1")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Chemistry" }).className).toContain("active");   // the tab followed the question
+    expect((screen.getByRole("button", { name: "Save & Next" }) as HTMLButtonElement).disabled).toBe(true);   // last question of the test
+    fireEvent.click(screen.getByRole("button", { name: "Previous" }));
+    expect(screen.getByText("Physics question q2")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Physics" }).className).toContain("active");
+  });
+});
+
 describe("Mathematical and chemical notation", () => {
   it("typesets the question and its options exactly as approved in the institute preview", async () => {
     const math = { ...q("q2", "Physics"), question_text: "Evaluate \\(\\int_{0}^{\\pi} \\sin x\\,dx\\) for \\(\\mathrm{SO_{4}^{2-}}\\).",

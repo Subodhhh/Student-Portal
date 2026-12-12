@@ -20,6 +20,7 @@ import { ExamDetailPage, ExamPlansPage, ExamsPage } from "./pages/ExamsPages";
 import { ResultDetailPage, ResultsPage } from "./pages/ResultsPages";
 import { AuditPage, BillingPage, NotificationsPage, SettingsPage, SupportPage } from "./pages/OpsPages";
 import { PaperDetailPage } from "./pages/PapersPage";
+import { PaperReadReviewPage } from "./pages/PaperReadReviewPage";
 import QuestionBankPage from "./pages/QuestionBankPage";
 import { BULK_TAB, BulkImportJobPage } from "./pages/BulkImportPage";
 import { UploadsProvider } from "./components/UploadManager";
@@ -73,7 +74,9 @@ export function AppRoutes() {
             <Route path="papers" element={<QuestionBankPage />} />
             <Route path="papers/:versionId" element={<PaperDetailPage />} />
           </Route>
+          {/* Review of a paper read by the paper reader (uploading and reviewing it need the upload permission) */}
           <Route element={<ProtectedRoute perm="paper.upload" />}>
+            <Route path="papers/reads/:jobId" element={<PaperReadReviewPage />} />
           </Route>
           <Route element={<ProtectedRoute perm="examplan.manage" />}>
           <Route path="exam-plans" element={<ExamPlansPage />} />

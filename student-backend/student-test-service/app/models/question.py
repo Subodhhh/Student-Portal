@@ -141,6 +141,8 @@ class Question(Base):
     content: Mapped[dict | None] = mapped_column(JSON().with_variant(JSONB(), "postgresql"), nullable=True)
     answer_key: Mapped[dict | None] = mapped_column(JSON().with_variant(JSONB(), "postgresql"), nullable=True)
     scheme: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    # the solution text: NEVER served during an attempt, only in the result review
+    explanation: Mapped[str | None] = mapped_column(Text, nullable=True)
     # pictures (question_images.checksum) of the question and of each option; NULL: that field has no picture
     question_image: Mapped[str | None] = mapped_column(String(64), ForeignKey("question_images.checksum"), nullable=True)
     option_a_image: Mapped[str | None] = mapped_column(String(64), ForeignKey("question_images.checksum"), nullable=True)

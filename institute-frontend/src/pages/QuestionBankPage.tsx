@@ -10,6 +10,7 @@ import { Alert, Button, Card, DataTable, EmptyState, Field, PageHeader, Paginati
 import { useAction, useApi, useReference } from "../hooks/useApi";
 import { ApiError, api, type Page } from "../services/api";
 import { DraftReview } from "../components/reviewDraft";
+import { PaperReads } from "../components/PaperReads";
 import { BulkUpload } from "./BulkImportPage";
 import { ChaptersTab } from "../components/taxonomy";
 import { useTargetBranch } from "../hooks/useTargetBranch";
@@ -290,6 +291,7 @@ function ImportTab({ providerId, branchId }: { providerId: string; branchId: str
   };
   return (
     <div className="stack">
+      {target && <PaperReads providerId={providerId} branchId={target} branchField={branchField} subjects={subjects.data ?? []} />}
       <PageHeader subtitle={`${branchId ? `Imports into ${scope.branch?.name ?? "this branch"}` : "Imports of every branch"}. Files are validated completely when uploaded: one problem rejects the whole paper.`} />
       {can("paper.upload") && (
         <Card>

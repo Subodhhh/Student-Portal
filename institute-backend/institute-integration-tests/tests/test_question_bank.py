@@ -293,7 +293,6 @@ def test_question_can_be_added_with_pictures(client, world, bank, login):
 
     def code(**over):
         return client.post(f"{API}/questions", json=q_body(bank["phy"], branch_id=str(world["p1b1"]), **over), headers=h).json()["detail"]["code"]
-    assert code(option_b="Joule", option_b_image_id=opt_id) == "OPTION_TEXT_AND_PICTURE"
     assert code(option_c="") == "OPTION_EMPTY"
     assert code(stem="ab") == "QUESTION_TOO_SHORT"
     junk = client.post(f"{API}/question-images", data=branch, files={"file": ("x.png", b"not an image", "image/png")}, headers=h)
@@ -334,6 +333,6 @@ def test_msq_option_picture_is_linked_and_checked(client, world, bank, login, db
     with db_factory() as db:
         link = db.scalars(select(QuestionVersionAsset)).one()
     assert (link.role, str(link.asset_id)) == ("option_a", asset)
-    assert client.post(f"{API}/questions", json=body(asset, "text too"), headers=h).json()["detail"]["code"] == "OPTION_TEXT_AND_PICTURE"
+    assert client.post(f"{API}/questions", json=body(asset, "text too"), headers=h).status_code == 201      # text and picture together
     assert client.post(f"{API}/questions", json=body(str(uuid4())), headers=h).json()["detail"]["code"] == "PICTURE_NOT_ALLOWED"
     assert client.post(f"{API}/questions", json=body("nope"), headers=h).json()["detail"]["code"] == "PICTURE_NOT_ALLOWED"

@@ -180,7 +180,7 @@ describe("Question Bank", () => {
     const png = new File(["x"], "fig.png", { type: "image/png" });
     fireEvent.change(await within(d).findByLabelText(/Picture for the question/), { target: { files: [png] } });
     fireEvent.change(await within(d).findByLabelText(/Picture for option B/), { target: { files: [png] } });
-    await waitFor(() => expect(within(d).getByLabelText("Option B")).toHaveProperty("disabled", true));
+    await waitFor(() => expect(within(d).getByLabelText("Option B")).toHaveProperty("disabled", false));      // the text stays editable beside the picture
     await waitFor(() => expect(add.disabled).toBe(false));
     fireEvent.click(add);
     await waitFor(() => expect(calls.find((c) => c.method === "POST" && c.path === "/api/v1/questions")).toBeTruthy());
@@ -267,7 +267,7 @@ describe("Import Processing", () => {
     const calls = stubApi({ ...common, "/api/v1/auth/me": PA, "/api/v1/uploads": page([]),
       ...drafting(CLEAN_PREVIEW, { paper_version_id: "v9", question_count: 30 }) });
     renderApp("/papers?tab=imports");
-    await screen.findByRole("option", { name: "Physics" });
+    await screen.findAllByRole("option", { name: "Physics" });
     fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "phy" } });
     fireEvent.change(screen.getByLabelText("Paper title"), { target: { value: "Mock 4" } });
     fireEvent.change(screen.getByLabelText(/Question file/), { target: { files: [new File(["q"], "paper.docx")] } });
@@ -292,7 +292,7 @@ describe("Import Processing", () => {
       },
     });
     renderApp("/papers?tab=imports");
-    await screen.findByRole("option", { name: "Physics" });
+    await screen.findAllByRole("option", { name: "Physics" });
     fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "phy" } });
     fireEvent.change(screen.getByLabelText("Paper title"), { target: { value: "Units" } });
     fireEvent.change(screen.getByLabelText(/Question file/), { target: { files: [new File(["q"], "paper.docx")] } });
@@ -320,7 +320,7 @@ describe("Import Processing", () => {
       },
     });
     renderApp("/papers?tab=imports");
-    await screen.findByRole("option", { name: "Physics" });
+    await screen.findAllByRole("option", { name: "Physics" });
     fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "phy" } });
     fireEvent.change(screen.getByLabelText("Paper title"), { target: { value: "Calculus" } });
     fireEvent.change(screen.getByLabelText(/Question file/), { target: { files: [new File(["q"], "paper.csv")] } });
@@ -358,7 +358,7 @@ describe("Import Processing", () => {
   it("refuses a correction that KaTeX cannot display", async () => {
     stubApi({ ...common, "/api/v1/auth/me": PA, "/api/v1/uploads": page([]), ...drafting(FLAGGED_PREVIEW) });
     renderApp("/papers?tab=imports");
-    await screen.findByRole("option", { name: "Physics" });
+    await screen.findAllByRole("option", { name: "Physics" });
     fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "phy" } });
     fireEvent.change(screen.getByLabelText("Paper title"), { target: { value: "Calculus" } });
     fireEvent.change(screen.getByLabelText(/Question file/), { target: { files: [new File(["q"], "paper.csv")] } });
@@ -379,7 +379,7 @@ describe("Import Processing", () => {
       "/api/v1/review-drafts": { items: [] },
       [START]: fail(422, { code: "EXTRACTION_FAILED", message: "rejected", errors: [{ row: 3, field: "option_b", message: "Option B is empty." }] }) });
     renderApp("/papers?tab=imports");
-    await screen.findByRole("option", { name: "Physics" });
+    await screen.findAllByRole("option", { name: "Physics" });
     fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "phy" } });
     fireEvent.change(screen.getByLabelText("Paper title"), { target: { value: "Mock 5" } });
     fireEvent.change(screen.getByLabelText(/Question file/), { target: { files: [new File(["q"], "paper.csv")] } });

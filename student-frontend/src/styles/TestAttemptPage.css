@@ -148,7 +148,8 @@
   display: flex;
   flex-direction: column;
   gap: 24px;
-  min-height: 520px;
+  /* A fixed height: a long question scrolls inside, so the button row below never moves from question to question. */
+  height: max(560px, calc(100vh - 300px));
   padding: 32px;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -206,6 +207,10 @@
   border-radius: 999px;
 }
 
+.test-attempt-page .test-attempt-question-header .test-attempt-question-marks {
+  color: var(--text-primary);
+}
+
 .test-attempt-page .test-attempt-question-header strong {
   font-size: 0.95rem;
   font-weight: 600;
@@ -215,6 +220,9 @@
 .test-attempt-page .test-attempt-question {
   display: flex;
   flex-direction: column;
+  flex: 1;                 /* takes the space between the header and the buttons ... */
+  min-height: 0;
+  overflow-y: auto;        /* ... and scrolls by itself when the question is long */
   gap: 20px;
 }
 
@@ -835,6 +843,7 @@
 
   .test-attempt-page .test-attempt-question-area {
     padding: 20px;
+    height: auto;          /* on a phone the page scrolls as before */
     min-height: 0;
   }
 

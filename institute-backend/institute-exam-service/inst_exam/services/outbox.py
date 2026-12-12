@@ -167,6 +167,7 @@ def build_payload(db: Session, exam_version_id: UUID, operation: str = "PUBLISH"
                 "order": order, "subject": subject.name if subject else None, "text": q.stem, **body,
                 "marks": wire_mark(marks), "negative_marks": wire_mark(negative),
                 **({"paper_id": p_id} if p_id else {}),
+                **({"explanation": q.explanation} if q.explanation else {}),     # the solution: the student sees it only in the review
                 **({"images": pictures} if pictures else {}),      # only questions with pictures: other payloads are unchanged
             })
     payload["total_questions"] = len(payload["questions"])

@@ -1,0 +1,48 @@
+/* Styles of the paper review page (pages/PaperReadReviewPage.tsx and the components beside it).
+   Colours come from tokens.css, so the page follows the rest of the portal. */
+
+/* The bar that shows how many questions are confirmed */
+.pr-progress { height: 10px; border-radius: 999px; background: var(--c-border); overflow: hidden; }
+.pr-progress > div { height: 100%; background: var(--c-ok); transition: width var(--transition); }
+
+/* Two columns of equal width: the question to edit | the page it came from. Both start on the same line. */
+.pr-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+@media (max-width: 1000px) { .pr-grid { grid-template-columns: 1fr; } }   /* on a narrow screen the two parts sit one under the other */
+
+/* The row of question numbers under the progress bar */
+.pr-nav { margin-top: var(--space-3); }
+.pr-nav-list { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pr-legend { display: flex; flex-wrap: wrap; gap: var(--space-3); font-size: var(--fs-sm); color: var(--c-text-muted); margin-top: var(--space-2); }
+.pr-legend span { display: flex; align-items: center; gap: 6px; }
+.pr-dot { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+
+/* One question number: green = confirmed, yellow = review and confirm, red = doubts to resolve. The symbol repeats the colour for people who cannot see colours. */
+.pr-num { min-width: 46px; border: 2px solid transparent; border-radius: var(--radius-sm); padding: 5px 8px; font-weight: 600; color: #fff; cursor: pointer; }
+.pr-num.is-ok, .pr-dot.is-ok { background: var(--c-ok); border-color: var(--c-ok); }
+.pr-num.is-bad, .pr-dot.is-bad { background: var(--c-danger); border-color: var(--c-danger); }
+.pr-num.is-review, .pr-dot.is-review { background: #f5c518; border-color: #d9a900; }
+.pr-num.is-review { color: #2b2100; }                      /* dark text: white would be unreadable on yellow */
+.pr-num.is-current { outline: 3px solid var(--c-focus); outline-offset: 2px; }
+.pr-num:hover { filter: brightness(1.08); }
+
+/* The page picture stays in view while the question is edited */
+.pr-preview { position: sticky; top: var(--space-3); }
+.pr-preview img { width: 100%; border: 1px solid var(--c-border); border-radius: var(--radius-sm); }
+
+/* The question editor */
+.pr-section { margin-top: var(--space-4); }
+.pr-section > h4 { margin: 0 0 var(--space-2); font-size: var(--fs-md); }
+.pr-option { display: flex; align-items: flex-start; gap: var(--space-2); margin-bottom: var(--space-3); }
+.pr-option input[type="text"], .pr-option input:not([type]) { width: 100%; }
+.pr-picture { max-width: 100%; max-height: 220px; border: 1px solid var(--c-border); border-radius: var(--radius-sm); background: #fff; }
+.pr-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--c-border); }
+.pr-create { display: flex; gap: var(--space-4); align-items: flex-end; flex-wrap: wrap; }
+
+/* the crop tool: the page with a rectangle drawn over it */
+.pr-crop { position: relative; display: inline-block; cursor: crosshair; user-select: none; max-width: 100%; }
+.pr-crop img { display: block; max-width: 100%; border: 1px solid var(--c-border); }
+.pr-crop-box { position: absolute; border: 2px solid var(--c-primary, #2563eb); background: rgba(37, 99, 235, 0.15); pointer-events: none; }
+
+/* the Add question dialog: the list of finished questions to tick */
+.pr-add-list { list-style: none; padding: 0; margin: var(--space-2) 0; max-height: 320px; overflow-y: auto; }
+.pr-add-list li { padding: var(--space-1) 0; border-bottom: 1px solid var(--c-border); }

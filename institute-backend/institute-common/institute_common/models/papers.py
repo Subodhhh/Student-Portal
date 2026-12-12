@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID, uuid4
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, Integer, LargeBinary, Numeric, String, Text, UniqueConstraint, text
+from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Index, Integer, LargeBinary, Numeric, String, Text, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, deferred, mapped_column
 from sqlalchemy import JSON
 from sqlalchemy.dialects.postgresql import JSONB
@@ -255,6 +255,8 @@ class Question(Base):
     pattern: Mapped[str] = mapped_column(String(30), nullable=False, default="SINGLE_CORRECT", server_default="SINGLE_CORRECT")
     subtype: Mapped[str | None] = mapped_column(String(80))
     question_type: Mapped[str] = mapped_column(String(20), nullable=False, default="MCQ_SINGLE", server_default="MCQ_SINGLE")
+    # TRUE: the question belongs to the paper it was read from (an uploaded paper, or a copy made from one); the bank never lists it
+    paper_only: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=utcnow, server_default=text("CURRENT_TIMESTAMP"))
     updated_at: Mapped[datetime | None] = mapped_column(UTCDateTime, onupdate=utcnow)
 

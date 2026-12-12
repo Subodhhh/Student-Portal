@@ -92,6 +92,7 @@ def get_questions_with_answers(
             q.option_c_image,
             q.option_d_image,
             q.paper_id,
+            q.explanation,
             la.selected_answer
         FROM questions q
         LEFT JOIN latest_answers la

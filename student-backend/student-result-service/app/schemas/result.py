@@ -109,6 +109,7 @@ class QuestionReview(BaseModel):
     question_type: str = "MCQ"
     content: dict | None = None
     answer_key: dict | None = None
+    explanation: str | None = None       # the solution, in the review only
 
 
 class ResultDetailsResponse(BaseModel):

@@ -263,4 +263,4 @@ def test_a_new_question_version_keeps_its_pictures(client, world, setup, admin, 
     assert r.status_code == 201, r.text
     assert r.json()["stem_image_id"] == str(before.stem_image_id) and r.json()["option_a_image_id"] == str(before.option_a_image_id)
     both = client.post(f"{API}/questions/{before.question_id}/versions", json={**body, "option_a": "Chloroplast"}, headers=admin)
-    assert both.status_code == 422 and both.json()["detail"]["code"] == "OPTION_TEXT_AND_PICTURE"
+    assert both.status_code == 201 and both.json()["option_a"] == "Chloroplast" and both.json()["option_a_image_id"]   # text and picture together

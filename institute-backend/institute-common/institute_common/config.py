@@ -109,6 +109,15 @@ class Settings(BaseSettings):
     bulk_import_preview_days: int = 7                  # an unconfirmed preview is discarded (and its files deleted) after this
     bulk_upload_chunk_bytes: int = 8 * 1024 * 1024     # resumable uploads: the size of each piece the browser sends
     bulk_upload_resume_days: int = 3                   # an unfinished resumable upload can be continued this long, then it is deleted
+    # Question paper upload (PDF / Word read into a draft; paper service + paper read worker)
+    paper_read_max_bytes: int = 2 * 1024 ** 3          # largest uploaded paper (streamed to disk, never held in memory)
+    paper_read_max_pages: int = 100                    # pages of one PDF
+    paper_read_max_active_jobs: int = 3                # papers one provider may have waiting for the reader or being read at a time
+    paper_read_max_review_jobs: int = 20               # papers one provider may leave read and waiting for review (they hold files)
+    paper_read_lease_seconds: int = 600                # a worker silent for this long is presumed dead (it renews after every page)
+    paper_read_max_attempts: int = 3                   # claims before a paper that keeps failing is stopped
+    paper_read_keep_days: int = 30                     # a draft nobody finished is discarded (with its files) after this long
+    paper_reader: str = ""                             # "module:Class" of the reader the worker uses; empty = reading is not switched on
     max_upload_bytes: int = 2 * 1024 * 1024
     # .xlsx workbooks and .zip packages (CSV + images) carry question pictures: each picture is at most 5 MB (question_images.py)
     max_package_upload_bytes: int = 25 * 1024 * 1024

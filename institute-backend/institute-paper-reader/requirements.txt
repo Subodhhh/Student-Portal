@@ -1,0 +1,10 @@
+# Libraries of the paper reader worker (PDF and Word reading), installed ON TOP of the shared Institute library.
+# These are the versions Phase 0 was measured with. Model files are downloaded once into HF_HOME / PADDLE_PDX_CACHE_HOME (a volume).
+pypdfium2==5.15.2
+numpy==2.3.5
+paddlepaddle-gpu==3.3.1
+paddleocr==3.8.0
+paddlex==3.8.0
+torch==2.15.0
+transformers==5.25.0
+accelerate==1.16.0

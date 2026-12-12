@@ -67,7 +67,7 @@ def test_an_exam_waits_for_its_pictures_and_then_stores_them_by_field(env):
 
 @pytest.mark.parametrize("change,message", [
     (lambda q: q.update(images={}), "Each question needs its text or its picture"),
-    (lambda q: q.update(options={**q["options"], "A": "text too"}), "Option A needs exactly one of its text or its picture"),
+    (lambda q: q.update(options={**q["options"], "C": ""}), "Option C needs its text or its picture"),
     (lambda q: q.update(images={**q["images"], "E": SHA}), "Question pictures must name fields"),
 ])
 def test_the_text_or_picture_rule_is_enforced_on_arrival(env, change, message):
@@ -98,3 +98,26 @@ def test_a_student_sees_a_picture_only_for_a_test_they_may_open(env, monkeypatch
     put(client, b"\x89PNG\r\n\x1a\nother", other)
     assert client.get(f"/tests/{test_id}/images/{other}").status_code == 404     # stored, but not used by this test
     assert client.get(f"/tests/{uuid.uuid4()}/images/{SHA}").status_code == 404
+
+
+def test_an_option_may_carry_both_text_and_a_picture(env):
+    client, Session = env
+    put(client)
+    body = picture_exam()
+    body["questions"][0]["options"]["A"] = "text and picture"
+    assert client.post("/internal/v1/exams", json=body, headers=H).status_code in (200, 201)
+    with Session() as db:
+        q = db.query(question_models.Question).filter_by(question_order=1).one()
+        assert (q.option_a, q.option_a_image) == ("text and picture", SHA)
+
+
+def test_a_solution_is_stored_with_the_question_but_never_served_in_the_attempt(env):
+    client, Session = env
+    body = payload()
+    body["questions"][0]["explanation"] = "Use \\(v = u + at\\)."
+    assert client.post("/internal/v1/exams", json=body, headers=H).status_code in (200, 201)
+    with Session() as db:
+        rows = {q.question_order: q.explanation for q in db.query(question_models.Question).all()}
+    assert rows == {1: "Use \\(v = u + at\\).", 2: None}
+    from app.schemas.question import QuestionResponse
+    assert "explanation" not in QuestionResponse.model_fields

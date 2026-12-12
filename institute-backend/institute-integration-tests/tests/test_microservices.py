@@ -282,6 +282,24 @@ NEW_ROUTES = {
     ("POST", f"{API}/batches/{{batch_id}}/members"),                              # add enrolled students to an existing batch
     ("GET", f"{API}/paper-versions/{{pv_id}}/pdf"),                               # question paper PDF, one at a time
     ("GET", f"{API}/paper-versions/{{pv_id}}/answer-key"),                        # answer key PDF, separately authorized
+    ("POST", f"{API}/paper-versions/{{pv_id}}/copy-questions"),                   # copy questions of a stored paper into a new paper
+    ("POST", f"{API}/paper-reads"),                                               # upload a PDF/Word question paper to be read
+    ("GET", f"{API}/paper-reads"),                                                # the uploaded papers, newest first
+    ("GET", f"{API}/paper-reads/{{job_id}}"),                                     # one upload: status and progress
+    ("GET", f"{API}/paper-reads/{{job_id}}/questions"),                           # the questions read from it
+    ("GET", f"{API}/paper-reads/{{job_id}}/pictures/{{picture_id}}"),             # a picture cut from the paper
+    ("POST", f"{API}/paper-reads/{{job_id}}/pictures"),                           # staff add or replace a picture of the draft
+    ("POST", f"{API}/paper-reads/{{job_id}}/add-existing"),                       # copy finished questions (bank or another paper) into the draft
+    ("POST", f"{API}/paper-reads/{{job_id}}/crops"),                              # staff cut a picture out of a page (the crop tool)
+    ("GET", f"{API}/paper-reads/{{job_id}}/pages/{{number}}"),                    # one page of the paper, for the review screen
+    ("POST", f"{API}/paper-reads/{{job_id}}/cancel"),                             # stop reading and discard the upload
+    ("PUT", f"{API}/paper-reads/{{job_id}}/questions/{{number}}"),                # correct a question of the draft
+    ("POST", f"{API}/paper-reads/{{job_id}}/questions/{{number}}/confirm"),       # confirm a question
+    ("POST", f"{API}/paper-reads/{{job_id}}/questions"),                          # add an empty question
+    ("DELETE", f"{API}/paper-reads/{{job_id}}/questions/{{number}}"),             # delete a question
+    ("POST", f"{API}/paper-reads/{{job_id}}/questions/{{number}}/move"),          # change a question's position
+    ("POST", f"{API}/paper-reads/{{job_id}}/confirm-all"),                        # confirm every question nobody doubts
+    ("POST", f"{API}/paper-reads/{{job_id}}/create-paper"),                       # make the paper from the confirmed draft
     ("PATCH", f"{API}/enrollments/{{enrollment_id}}/academic-profile"),          # Class / Academic Year per enrollment
     ("POST", f"{API}/enrollments/{{enrollment_id}}/password-setup-link"),         # staff-initiated password setup link
     ("GET", f"{API}/student-imports/template"),                                    # bulk student upload: template, then

@@ -30,11 +30,9 @@ function optionImage(q: PictureFields, letter: string): string | null {
 /** An option as the student saw it: its picture, or its text typeset. */
 function OptionShown({ q, letter, testId }: { q: PictureFields & Parameters<typeof optionText>[0]; letter: string; testId?: string }) {
   const image = optionImage(q, letter);
-  if (image && testId) {
-    return <> — <img className="question-image option-image" src={`${TEST_API_URL}/tests/${testId}/images/${image}`} alt={`Option ${letter} picture`} /></>;
-  }
   const text = optionText(q, letter);
-  return text ? <> — <MathText text={text} /></> : null;
+  if (!text && !(image && testId)) return null;
+  return <>{text && <> — <MathText text={text} /></>}{image && testId && <> — <img className="question-image option-image" src={`${TEST_API_URL}/tests/${testId}/images/${image}`} alt={`Option ${letter} picture`} /></>}</>;
 }
 
 /** Rounds to at most 2 decimals so values like 66.6666667 stay readable. */
@@ -105,6 +103,7 @@ interface QuestionReview {
   question_type?: string;
   content?: { options?: { id: string; text: string | null; image?: string | null }[]; unit?: string | null } | null;
   answer_key?: { correct?: string[] } | null;
+  explanation?: string | null;
 }
 
 /** An MSQ's options with what the student chose and what was correct; a NAT's answer with its unit. */
@@ -128,8 +127,8 @@ function TypedReview({ q, testId }: { q: QuestionReview; testId?: string }) {
         {(q.content?.options ?? []).map((o) => (
           <li key={o.id} className={correct.has(o.id) ? "correct-option" : chosen.has(o.id) ? "wrong-option" : undefined}>
             <strong>{o.id}.</strong>{" "}
-            {o.image && testId ? <img className="question-image option-image" src={`${TEST_API_URL}/tests/${testId}/images/${o.image}`} alt={`Option ${o.id} picture`} />
-              : <MathText text={o.text ?? ""} />}
+            {o.text && <MathText text={o.text} />}
+            {o.image && testId && <img className="question-image option-image" src={`${TEST_API_URL}/tests/${testId}/images/${o.image}`} alt={`Option ${o.id} picture`} />}
             {chosen.has(o.id) && <span className="question-review-tag"> · your choice</span>}
             {correct.has(o.id) && <span className="question-review-tag"> · correct</span>}
           </li>
@@ -690,6 +689,12 @@ export default function TestResultPage() {
                       </div>
 
                     </div>
+                    )}
+                    {question.explanation && (
+                      <div className="question-solution">
+                        <strong>Solution</strong>
+                        <MathText as="p" text={question.explanation} />
+                      </div>
                     )}
 
                   </div>

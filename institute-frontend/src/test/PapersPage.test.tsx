@@ -31,6 +31,15 @@ describe("paper actions follow who may change the paper", () => {
     }
   });
 
+  it("shows the question picture and option pictures of a paper question", async () => {
+    const pic = { ...q, stem_image_id: "img-stem", option_b_image_id: "img-b" };
+    stubApi({ "/api/v1/auth/me": me("TEACHER", PERMS), "/api/v1/notifications/unread-count": { unread_count: 0 },
+      "/api/v1/paper-versions/pv1": { ...detail("PROVIDER", "VALIDATED"), questions: [pic] }, "/api/v1/papers/pp/versions": [version("VALIDATED")] });
+    renderApp("/papers/pv1");
+    expect(await screen.findByAltText("Question picture")).toBeTruthy();
+    expect(screen.getByAltText("Option B picture")).toBeTruthy();
+  });
+
   it("explains withheld Global Test answers", async () => {
     open(me("TEACHER", PERMS), "GLOBAL", "PUBLISHED");
     expect(await screen.findByText(/hidden until your students' review window opens/)).toBeTruthy();

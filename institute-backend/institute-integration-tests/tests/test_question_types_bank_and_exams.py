@@ -216,3 +216,16 @@ def test_results_use_competition_ranking_and_question_analysis_is_for_full_scope
     from institute_common.core.roles import Role
     teacher = make_staff([(Role.TEACHER, world["p1"], None)])[1]
     assert client.get(f"{API}/exams/{live_exam['exam_id']}/results/questions", headers=login(teacher)).status_code == 403
+
+
+def test_a_solution_travels_in_the_payload_only_when_the_question_has_one(client, typed_plan, db_factory, monkeypatch):
+    from institute_common.models.papers import QuestionVersion
+    monkeypatch.setattr(settings, "student_question_types", "MCQ_SINGLE,MCQ_MULTI,NUMERICAL")
+    h, plan_id = typed_plan
+    job = generate(client, h, plan_id, key="solution")
+    exam = client.get(f"{API}/exams/{job['exam_id']}", headers=h).json()
+    with db_factory() as db:
+        db.query(QuestionVersion).filter_by(stem="Typed Q2").update({"explanation": "Both A and C hold."})
+        db.commit()
+        questions = outbox.build_payload(db, UUID(exam["exam_version_id"]))["questions"]
+    assert [q.get("explanation") for q in questions] == [None, "Both A and C hold.", None]

@@ -252,3 +252,31 @@ def test_correcting_only_an_explanation_creates_the_next_version(client, world, 
     assert v3.status_code == 201 and v3.json()["version_no"] == 3, v3.text  # a different explanation again is a new version
     back = revise(client, admin, v3.json()["paper_version_id"], [{"position": 1, "explanation": "Basic sum"}])
     assert back.status_code == 409 and back.json()["detail"]["paper_version_id"] == v1, back.text      # identical to v1 again
+
+
+def test_copying_questions_makes_independent_paper_only_questions_that_the_bank_never_lists(client, world, setup, admin, db_factory):
+    from institute_common.models.papers import Question, QuestionVersion
+    v1 = upload(client, admin, world, setup).json()
+    before = detail(client, admin, v1["paper_version_id"])["questions"]
+    r = client.post(f"{API}/paper-versions/{v1['paper_version_id']}/copy-questions", json={"positions": [2, 1]}, headers=admin)
+    assert r.status_code == 201, r.text
+    ids = r.json()["question_ids"]
+    assert len(ids) == 2 and not set(ids) & {q["question_id"] for q in before}
+    with db_factory() as db:
+        from uuid import UUID
+        copies = [db.get(Question, UUID(i)) for i in ids]
+        assert all(c.paper_only and c.forked_from_question_id for c in copies)
+        assert [db.query(QuestionVersion).filter_by(question_id=c.question_id).one().stem for c in copies] == [before[1]["stem"], before[0]["stem"]]
+    listed = {q["question_id"] for q in client.get(f"{API}/questions?page_size=100", headers=admin).json()["items"]}
+    assert not listed & set(ids)                                          # hidden from the bank
+
+
+def test_copying_an_unknown_position_creates_nothing(client, world, setup, admin, db_factory):
+    from institute_common.models.papers import Question
+    v1 = upload(client, admin, world, setup).json()
+    with db_factory() as db:
+        n = db.query(Question).count()
+    r = client.post(f"{API}/paper-versions/{v1['paper_version_id']}/copy-questions", json={"positions": [1, 99]}, headers=admin)
+    assert r.status_code == 422
+    with db_factory() as db:
+        assert db.query(Question).count() == n

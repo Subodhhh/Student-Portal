@@ -132,7 +132,7 @@ export function QuestionBrowser({ source, branchId, providerId, selected, onTogg
 }
 
 /** A question or option picture from the authorised endpoint (the session cookie goes with the request; never a storage URL). */
-function QuestionPicture({ assetId, alt }: { assetId: string; alt: string }) {
+export function QuestionPicture({ assetId, alt }: { assetId: string; alt: string }) {
   const [failed, setFailed] = useState(false);
   if (failed) return <span className="muted small"> (picture unavailable)</span>;
   return <div className="question-picture"><img src={`${API_URL}/api/v1/question-images/${encodeURIComponent(assetId)}`} alt={alt}
@@ -406,8 +406,7 @@ function natProblems(c: ContentFields): Record<string, string> {
 
 function ContentFieldsForm({ value, onChange, typeLocked, upload }: { value: ContentFields; onChange: (v: ContentFields) => void; typeLocked?: boolean;
   upload?: (file: File) => Promise<string> }) {   // upload: pictures can be added (a new question; a new version keeps its question's pictures)
-  const setImage = (k: PicKey) => (id: string | null) => onChange({ ...value, images: { ...value.images, [k]: id },
-    ...(id && k !== "stem" ? { [`option_${k}`]: "" } : {}) });                                 // an option has its text or its picture, never both
+  const setImage = (k: PicKey) => (id: string | null) => onChange({ ...value, images: { ...value.images, [k]: id } });   // an option may keep its text next to its picture
   const set = (k: keyof ContentFields) => (e: { target: { value: string } }) => onChange({ ...value, [k]: e.target.value });
   const type = value.question_type;
   const nat = type === "NUMERICAL" ? natProblems(value) : {};
@@ -439,7 +438,7 @@ function ContentFieldsForm({ value, onChange, typeLocked, upload }: { value: Con
             const pic = k.slice(-1) as PicKey;
             return (
               <div key={k}>
-                <Field label={`Option ${pic.toUpperCase()}`} value={value[k]} onChange={set(k)} required={!value.images[pic]} disabled={!!value.images[pic]} />
+                <Field label={`Option ${pic.toUpperCase()}`} value={value[k]} onChange={set(k)} required={!value.images[pic]} />
                 {upload && <PictureInput label={`option ${pic.toUpperCase()}`} assetId={value.images[pic]} upload={upload} onChange={setImage(pic)} />}
               </div>
             );
@@ -461,7 +460,7 @@ function ContentFieldsForm({ value, onChange, typeLocked, upload }: { value: Con
                       <div>
                         <Field label={`Option ${id}`} value={o.text} onChange={(e) => setOption(i, e.target.value)} required={!o.image} disabled={!!o.image} />
                         {upload && <PictureInput label={`option ${id}`} assetId={o.image} upload={upload}
-                          onChange={(img) => onChange({ ...value, msq: value.msq.map((x, j) => (j === i ? { text: "", image: img } : x)) })} />}
+                          onChange={(img) => onChange({ ...value, msq: value.msq.map((x, j) => (j === i ? { ...x, image: img } : x)) })} />}
                       </div>
                     )}
                 </div>
@@ -517,7 +516,7 @@ const marksReady = (c: ContentFields) => (!c.marks_positive.trim() && (c.questio
   || (MARK.test(c.marks_positive.trim()) && Number(c.marks_positive) > 0
     && (c.question_type === "MCQ_MULTI" || !c.marks_negative.trim() || MARK.test(c.marks_negative.trim())));
 const contentReady = (c: ContentFields) => (c.stem.trim().length >= 3 || !!c.images.stem || (c.question_type !== "MCQ_SINGLE" && !!c.stem.trim())) && marksReady(c) && (
-  c.question_type === "MCQ_SINGLE" ? ([["a", c.option_a], ["b", c.option_b], ["c", c.option_c], ["d", c.option_d]] as const).every(([k, o]) => !!o.trim() !== !!c.images[k])
+  c.question_type === "MCQ_SINGLE" ? ([["a", c.option_a], ["b", c.option_b], ["c", c.option_c], ["d", c.option_d]] as const).every(([k, o]) => !!o.trim() || !!c.images[k])
     : c.question_type === "MCQ_MULTI" ? c.msq.length >= 2 && c.msq.every((o) => o.text.trim() || o.image) && c.msq_correct.length > 0
       : Object.keys(natProblems(c)).length === 0);
 const contentBody = (c: ContentFields) => {

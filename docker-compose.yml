@@ -379,6 +379,32 @@ services:
     depends_on: [institute-paper-service]
     networks: [student-portal-network]
 
+  institute-paper-reader-worker:
+    # Reads uploaded question papers (PDF with OCR on the GPU, Word directly) into drafts for staff to review. Off by default: start it with
+    #   docker compose --profile ocr up -d institute-paper-reader-worker
+    # The papers stay on this machine (own infrastructure); nothing is sent to an outside service. The database is the queue.
+    profiles: [ocr]
+    build: {context: ./institute-backend, dockerfile: institute-paper-reader/Dockerfile}
+    image: institute-paper-reader:latest
+    container_name: institute-paper-reader-worker
+    restart: unless-stopped
+    env_file: *institute_env
+    environment:
+      OBJECT_STORE_DIR: /var/institute/files/objects
+    mem_limit: 8g
+    volumes:
+      - institute-files:/var/institute/files
+      - institute-ocr-models:/models
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - {driver: nvidia, count: 1, capabilities: [gpu]}
+    healthcheck:
+      disable: true
+    depends_on: [institute-paper-service]
+    networks: [student-portal-network]
+
   institute-exam-service:
     build: {context: ./institute-backend, dockerfile: institute-exam-service/Dockerfile}
     image: institute-exam-service:latest
@@ -515,6 +541,7 @@ services:
 volumes:
   postgres_data:
   institute-files:
+  institute-ocr-models:
 
 networks:
   student-portal-network:

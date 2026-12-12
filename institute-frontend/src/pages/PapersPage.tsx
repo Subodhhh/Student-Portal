@@ -9,7 +9,7 @@ import { MathText } from "../components/MathText";
 import { RecognitionPreview } from "../components/RecognitionPreview";
 import type { FieldName } from "../components/recognitionModel";
 import { marksText, type QuestionVersion } from "../services/questions";
-import { TypeBadge, TypedAnswerView } from "../components/questionBank";
+import { QuestionPicture, TypeBadge, TypedAnswerView } from "../components/questionBank";
 
 type PV = { paper_version_id: string; paper_id: string; version_no: number; status: string; question_count: number; total_marks: string | null; created_at: string; published_at?: string | null };
 type PaperRow = { paper_id: string; scope?: string; subject_id: string; title: string; latest_version: PV | null };
@@ -65,10 +65,12 @@ export function PaperDetailPage() {
                 {allow.correct && v.status !== "WITHDRAWN" && (!q.question_type || q.question_type === "MCQ_SINGLE")
                   && <Button variant="secondary" small onClick={() => setEditing({ position: i + 1, q })}>Correct</Button>}</div>
               <span className="muted small">({marksText(q)}{q.topic ? ` · ${q.topic}` : ""})</span>
+              {q.stem_image_id && <QuestionPicture assetId={q.stem_image_id} alt="Question picture" />}
               {q.question_type && q.question_type !== "MCQ_SINGLE"
                 ? <><TypedAnswerView v={q as unknown as QuestionVersion} />
                   {allow.correct && <p className="small muted">MSQ and NAT questions are corrected in the Question Bank (a new version); then build the paper again.</p>}</>
-                : <ol type="A" style={{ margin: "6px 0" }}>{[q.option_a, q.option_b, q.option_c, q.option_d].map((o, k) => <li key={k} style={q.correct_option === "ABCD"[k] ? { fontWeight: 700, color: "var(--c-ok)" } : undefined}><MathText text={o} /></li>)}</ol>}
+                : <ol type="A" style={{ margin: "6px 0" }}>{[q.option_a, q.option_b, q.option_c, q.option_d].map((o, k) => { const pic = [q.option_a_image_id, q.option_b_image_id, q.option_c_image_id, q.option_d_image_id][k];
+                    return <li key={k} style={q.correct_option === "ABCD"[k] ? { fontWeight: 700, color: "var(--c-ok)" } : undefined}><MathText text={o} />{pic && <QuestionPicture assetId={pic} alt={`Option ${"ABCD"[k]} picture`} />}</li>; })}</ol>}
               {q.explanation && <p className="small muted">Explanation: <MathText text={q.explanation} /></p>}
               {q.answers_hidden && <p className="small muted">Answer and explanation are hidden until your students' review window opens.</p>}
             </article>
