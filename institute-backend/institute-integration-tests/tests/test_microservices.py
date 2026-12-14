@@ -291,6 +291,7 @@ NEW_ROUTES = {
     ("POST", f"{API}/paper-reads/{{job_id}}/pictures"),                           # staff add or replace a picture of the draft
     ("POST", f"{API}/paper-reads/{{job_id}}/add-existing"),                       # copy finished questions (bank or another paper) into the draft
     ("POST", f"{API}/paper-reads/{{job_id}}/crops"),                              # staff cut a picture out of a page (the crop tool)
+    ("POST", f"{API}/paper-reads/{{job_id}}/questions/{{number}}/read-solution"),  # queue one solution picture for the reader
     ("GET", f"{API}/paper-reads/{{job_id}}/pages/{{number}}"),                    # one page of the paper, for the review screen
     ("POST", f"{API}/paper-reads/{{job_id}}/cancel"),                             # stop reading and discard the upload
     ("PUT", f"{API}/paper-reads/{{job_id}}/questions/{{number}}"),                # correct a question of the draft

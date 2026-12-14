@@ -214,6 +214,7 @@ class QuestionVersionOut(BaseModel):
     marks_negative: Decimal | None
     # pictures (GET /question-images/{id}); None: the field has no picture
     stem_image_id: UUID | None = None
+    explanation_image_id: UUID | None = None      # the solution as a picture; withheld with the answers
     option_a_image_id: UUID | None = None
     option_b_image_id: UUID | None = None
     option_c_image_id: UUID | None = None
@@ -586,7 +587,8 @@ def new_question_version(question_id: UUID, body: QuestionVersionIn, p: Principa
                 option["image"] = str(asset)
         if not (content["stem"] or "").strip() and "stem_image_id" not in pictures:
             raise api_error(422, "QUESTION_EMPTY", "The question needs its text or its picture.")
-    v = QuestionVersion(question_id=question_id, version_no=last + 1, created_by=p.staff_id, **content, **pictures)
+    kept_solution = previous.explanation_image_id if previous and (content.get("explanation") or "") == (previous.explanation or "") else None
+    v = QuestionVersion(question_id=question_id, version_no=last + 1, created_by=p.staff_id, explanation_image_id=kept_solution, **content, **pictures)
     db.add(v)
     db.flush()
     db.add_all([QuestionVersionAsset(question_version_id=v.question_version_id, role=role, asset_id=asset) for role, asset in links.items()])
@@ -719,7 +721,8 @@ class AnswerPolicy:
     def version_out(self, v: QuestionVersion) -> QuestionVersionOut:
         out = QuestionVersionOut.model_validate(v)
         if v.question_id in self.hidden:
-            out = out.model_copy(update={"correct_option": None, "explanation": None, "answer_key": None, "answers_hidden": True})
+            out = out.model_copy(update={"correct_option": None, "explanation": None, "explanation_image_id": None, "answer_key": None,
+                                        "answers_hidden": True})
         return out
 
 
@@ -1168,7 +1171,8 @@ IMAGE_HEADERS = {
 
 def _used_by_platform_question(db: Session, asset_id: UUID) -> bool:
     in_columns = db.scalar(select(QuestionVersion.question_version_id).join(Question, Question.question_id == QuestionVersion.question_id)
-                           .where(Question.scope == "GLOBAL", or_(*(getattr(QuestionVersion, c) == asset_id for c in IMAGE_FIELD_COLUMNS.values())))
+                           .where(Question.scope == "GLOBAL", or_(QuestionVersion.explanation_image_id == asset_id,
+                                                      *(getattr(QuestionVersion, c) == asset_id for c in IMAGE_FIELD_COLUMNS.values())))
                            .limit(1)) is not None
     # an MSQ option picture (question_version_assets) of a platform question is platform content too
     return in_columns or db.scalar(select(QuestionVersionAsset.question_version_id)
@@ -1187,6 +1191,10 @@ def question_image(asset_id: UUID, p: Principal = Depends(get_principal), db: Se
     asset = db.get(QuestionImageAsset, asset_id)
     if asset is None or not p.has_perm("paper.read") or not (
             asset.provider_id is None or can_see_provider(p, asset.provider_id) or _used_by_platform_question(db, asset_id)):
+        raise api_error(404, "NOT_FOUND", "Picture not found.")
+    solves = db.scalars(select(Question).join(QuestionVersion, QuestionVersion.question_id == Question.question_id)
+                        .where(QuestionVersion.explanation_image_id == asset_id)).all()
+    if solves and AnswerPolicy(db, p, solves).hidden:        # a solution picture gives the answer away: withheld with it
         raise api_error(404, "NOT_FOUND", "Picture not found.")
     try:
         if asset.storage != "db":
@@ -1750,10 +1758,13 @@ def revise_paper(pv_id: UUID, body: RevisionIn, p: Principal = Depends(get_princ
         m = {"stem": qv.stem, "option_a": qv.option_a, "option_b": qv.option_b, "option_c": qv.option_c, "option_d": qv.option_d,
              "correct_option": qv.correct_option, "marks_positive": qv.marks_positive, "marks_negative": qv.marks_negative,
              "explanation": qv.explanation, "topic": qv.topic,
-             **{c: getattr(qv, c) for c in IMAGE_FIELD_COLUMNS.values()}}      # pictures are kept by a correction
+             **{c: getattr(qv, c) for c in IMAGE_FIELD_COLUMNS.values()},
+             "explanation_image_id": qv.explanation_image_id}      # pictures are kept by a correction
         typed_of[pos] = _typed_parts(qv.question_type, qv.content, qv.answer_key)
         if pos in edits:
             new = {**m, **edits[pos].changes()}
+            if (new["explanation"] or "") != (m["explanation"] or ""):
+                new["explanation_image_id"] = None        # a rewritten solution replaces the solution picture
             if new["marks_positive"] is not None and new["marks_negative"] is None:
                 new["marks_negative"] = Decimal(0)        # marks given to a question that had none: no negative marking unless set
             if any(new[k] != m[k] for k in m):

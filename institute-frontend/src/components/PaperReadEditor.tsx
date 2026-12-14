@@ -3,9 +3,10 @@
    The server decides what is valid: a question with a problem cannot be confirmed, so this form only shows the server's message. */
 import { useState } from "react";
 import { api } from "../services/api";
-import { readPath, type DraftData, type DraftOption, type DraftQuestion, type PictureVersion } from "../services/paperReads";
+import { formPart, readPath, readSolution, type DraftData, type DraftOption, type DraftQuestion, type PictureVersion } from "../services/paperReads";
 import { MathText } from "./MathText";
 import { CropButton, Picture, PictureUpload } from "./PaperReadParts";
+import { PaperReadSolution } from "./PaperReadSolution";
 import { Alert, Badge, Button, Card, Field, SelectField, TextAreaField } from "./ui";
 
 const LETTERS = "ABCDEFGH";
@@ -30,11 +31,11 @@ export function PaperReadEditor({ jobId, q, count, busy, run, onConfirmed }: Pro
   const [acknowledged, setAcknowledged] = useState(false);
 
   // True when the form differs from what the server has: there is something to save.
-  const changed = JSON.stringify(d) !== JSON.stringify(q.data);
+  const changed = formPart(d) !== formPart(q.data);
   const change = (patch: Partial<DraftData>) => setD((now) => ({ ...now, ...patch }));
 
   // ----- talking to the server -----
-  const saveData = (data: DraftData) => api(base, { method: "PUT", body: { type: data.type, stem: data.stem, options: data.options, answer: data.answer, nat: data.nat ?? null, solution: data.solution, use_picture: data.use_picture ?? null, picture_version: data.picture_version ?? null } });
+  const saveData = (data: DraftData) => api(base, { method: "PUT", body: { type: data.type, stem: data.stem, options: data.options, answer: data.answer, nat: data.nat ?? null, solution: data.solution, use_picture: data.use_picture ?? null, picture_version: data.picture_version ?? null, solution_image: data.solution_image ?? null, use_solution_picture: data.use_solution_picture ?? null } });
   const save = () => saveData(d);
   const confirm = async () => {
     if (changed) await save();                         // never confirm something the server has not seen
@@ -175,9 +176,8 @@ export function PaperReadEditor({ jobId, q, count, busy, run, onConfirmed }: Pro
         </div>
       )}
 
-      <div className="pr-section">
-        <TextAreaField label="Solution (shown to students after the test)" value={d.solution ?? ""} onChange={(e) => change({ solution: e.target.value || null })} rows={3} />
-      </div>
+      <PaperReadSolution jobId={jobId} number={q.number} d={d} read={q.data} busy={busy} change={change} saveNow={applyUploaded}
+        askToRead={() => run(async () => { if (changed) await save(); await readSolution(jobId, q.number); })} />
 
       {/* A question the reader doubted can be confirmed only after staff say they have looked at the doubts */}
       {q.flags.length > 0 && !q.confirmed && (

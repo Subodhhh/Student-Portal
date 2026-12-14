@@ -4,7 +4,7 @@
    Layout:   the question numbers under the progress bar, then [ editor of the chosen question ]  [ picture of the page ]
    The question numbers are green when confirmed, yellow when there is nothing doubtful but it is not confirmed yet, red when it has doubts.
    The server decides what is valid; this page only shows it and asks again. */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useScope } from "../auth/ScopeContext";
 import { PaperReadAddDialog, type AddResult } from "../components/PaperReadAddDialog";
@@ -13,7 +13,7 @@ import { PagePreview, QuestionNav } from "../components/PaperReadParts";
 import { Alert, Button, Card, EmptyState, Field, PageHeader, SelectField, Spinner } from "../components/ui";
 import { useAction, useApi } from "../hooks/useApi";
 import { api, type Page } from "../services/api";
-import { readPath, type DraftQuestion, type ReadJob } from "../services/paperReads";
+import { readPath, type DraftQuestion, type ReadJob, formPart } from "../services/paperReads";
 import "../styles/paperReview.css";
 
 const BACK = "/papers?tab=imports";          // the "Import Processing" tab, where the list of read papers is
@@ -38,6 +38,12 @@ export function PaperReadReviewPage() {
   const [createdVersion, setCreatedVersion] = useState<string | null>(null);   // set once the paper exists
 
   const reload = () => { job.reload(); questions.reload(); };
+  const readingSolution = (questions.data?.items ?? []).some((x) => x.data.solution_read === "waiting");
+  useEffect(() => {                                        // fetch the text once the reader has it
+    if (!readingSolution) return undefined;
+    const timer = setInterval(questions.reload, 5000);
+    return () => clearInterval(timer);
+  }, [readingSolution, questions.reload]);
   /** Runs a request, then loads the page data again so the numbers and flags are up to date. */
   const run = (work: () => Promise<unknown>) => action.run(async () => { await work(); reload(); });
 
@@ -141,7 +147,7 @@ export function PaperReadReviewPage() {
       <div className="pr-grid" style={{ marginTop: "var(--space-4)" }}>
         {chosen ? (
           // The key makes the editor start again from the server's copy whenever the question changes or is saved
-          <PaperReadEditor key={`${chosen.number}-${JSON.stringify(chosen.data)}-${chosen.confirmed}`} jobId={jobId} q={chosen} count={items.length} busy={action.busy} run={run} onConfirmed={() => setCurrent(nextNumber)} />
+          <PaperReadEditor key={`${chosen.number}-${formPart(chosen.data)}-${chosen.confirmed}`} jobId={jobId} q={chosen} count={items.length} busy={action.busy} run={run} onConfirmed={() => setCurrent(nextNumber)} />
         ) : <Card>No questions were found in this paper. Use “Add question” to write one.</Card>}
         <PagePreview key={(chosen?.data.pages ?? []).join(",")} jobId={jobId} pages={chosen?.data.pages ?? []} />
       </div>

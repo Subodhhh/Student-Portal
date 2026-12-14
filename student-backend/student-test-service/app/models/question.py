@@ -149,6 +149,8 @@ class Question(Base):
     option_b_image: Mapped[str | None] = mapped_column(String(64), ForeignKey("question_images.checksum"), nullable=True)
     option_c_image: Mapped[str | None] = mapped_column(String(64), ForeignKey("question_images.checksum"), nullable=True)
     option_d_image: Mapped[str | None] = mapped_column(String(64), ForeignKey("question_images.checksum"), nullable=True)
+    # the solution as a picture: like `explanation`, shown only in the result review
+    explanation_image: Mapped[str | None] = mapped_column(String(64), ForeignKey("question_images.checksum"), nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime,

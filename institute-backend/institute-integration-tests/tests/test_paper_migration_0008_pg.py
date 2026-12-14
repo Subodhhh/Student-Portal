@@ -12,7 +12,7 @@ COLUMNS = ["option_a_image_id", "option_b_image_id", "option_c_image_id", "optio
 
 def picture_columns(db) -> list[tuple]:
     return sql(db, "select column_name, is_nullable, data_type from information_schema.columns where table_name = 'question_versions' "
-                   "and column_name like '%image_id' order by column_name")
+                   "and column_name like '%image_id' and column_name <> 'explanation_image_id' order by column_name")   # 0022 adds that one
 
 
 def keys(db) -> set[str]:
@@ -23,7 +23,7 @@ def test_a_new_database_migrates_every_chain_to_head(db):
     paper_at(db, "head")
     for s in AFTER_PAPER:
         run(db, s, "upgrade", "head")
-    assert head(db) == PAPER_HEAD == "0021_paper_read_jobs"
+    assert head(db) == PAPER_HEAD == "0022_answers_and_solutions"
     assert [c[0] for c in picture_columns(db)] == COLUMNS and all(c[1] == "YES" and c[2] == "uuid" for c in picture_columns(db))
     assert {f"question_versions_{c}_fkey" for c in COLUMNS} <= keys(db)
 

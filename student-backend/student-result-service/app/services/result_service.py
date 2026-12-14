@@ -224,6 +224,7 @@ def get_result_details(
                 "content": scoring._json(question.get("content")),
                 "answer_key": None if qtype == "MCQ_SINGLE" else key,
                 "explanation": question.get("explanation"),
+                "explanation_image": question.get("explanation_image"),
                 "status": status,
                 "marks_obtained": marks_obtained,
                 "marks": marks,

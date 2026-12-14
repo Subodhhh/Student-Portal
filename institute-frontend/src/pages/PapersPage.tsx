@@ -14,7 +14,7 @@ import { QuestionPicture, TypeBadge, TypedAnswerView } from "../components/quest
 type PV = { paper_version_id: string; paper_id: string; version_no: number; status: string; question_count: number; total_marks: string | null; created_at: string; published_at?: string | null };
 type PaperRow = { paper_id: string; scope?: string; subject_id: string; title: string; latest_version: PV | null };
 type Q = { question_version_id: string; version_no: number; stem: string; option_a: string; option_b: string; option_c: string; option_d: string; correct_option: string | null; marks_positive: string | null; marks_negative: string | null; explanation: string | null; topic: string | null; answers_hidden?: boolean }
-  & Pick<QuestionVersion, "question_type" | "content" | "answer_key" | "question_id" | "stem_image_id" | "option_a_image_id" | "option_b_image_id" | "option_c_image_id" | "option_d_image_id">;
+  & Pick<QuestionVersion, "question_type" | "content" | "answer_key" | "question_id" | "stem_image_id" | "option_a_image_id" | "option_b_image_id" | "option_c_image_id" | "option_d_image_id" | "explanation_image_id">;
 type Detail = PaperRow & { questions: Q[]; history: { event: string; from: string | null; to: string | null; reason: string | null; at: string }[] };
 type UploadError = { row: number | null; field: string | null; message: string };
 
@@ -72,6 +72,7 @@ export function PaperDetailPage() {
                 : <ol type="A" style={{ margin: "6px 0" }}>{[q.option_a, q.option_b, q.option_c, q.option_d].map((o, k) => { const pic = [q.option_a_image_id, q.option_b_image_id, q.option_c_image_id, q.option_d_image_id][k];
                     return <li key={k} style={q.correct_option === "ABCD"[k] ? { fontWeight: 700, color: "var(--c-ok)" } : undefined}><MathText text={o} />{pic && <QuestionPicture assetId={pic} alt={`Option ${"ABCD"[k]} picture`} />}</li>; })}</ol>}
               {q.explanation && <p className="small muted">Explanation: <MathText text={q.explanation} /></p>}
+              {q.explanation_image_id && <QuestionPicture assetId={q.explanation_image_id} alt="Solution picture" />}
               {q.answers_hidden && <p className="small muted">Answer and explanation are hidden until your students' review window opens.</p>}
             </article>
           ))}

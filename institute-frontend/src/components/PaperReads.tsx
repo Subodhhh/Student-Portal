@@ -10,6 +10,14 @@ import { Alert, Badge, Button, Card, EmptyState, SelectField } from "./ui";
 
 type Subject = { subject_id: string; name: string };
 const POLL_MS = 5000;
+type Layout = "PAPER" | "ONE" | "TWO" | "THREE";
+const LAYOUTS: [Layout, string][] = [
+  ["PAPER", "Question paper only"],
+  ["ONE", "One file: questions with answers and solutions"],
+  ["TWO", "Two files: question paper, answers and solutions"],
+  ["THREE", "Three files: question paper, answer key, solutions"],
+];
+const ANSWER_TYPES = ".pdf,.docx,.xlsx,.csv";
 const TONE: Record<ReadJob["status"], "ok" | "warn" | "danger" | "info"> = { UPLOADED: "info", READING: "info", REVIEW: "warn", DONE: "ok", FAILED: "danger", CANCELLED: "danger" };
 const LABEL: Record<ReadJob["status"], string> = { UPLOADED: "Waiting", READING: "Reading", REVIEW: "Ready to review", DONE: "Paper created", FAILED: "Failed", CANCELLED: "Cancelled" };
 
@@ -18,7 +26,10 @@ export function PaperReads({ providerId, branchId, branchField, subjects }: { pr
   const list = useApi<Page<ReadJob>>(`/api/v1/paper-reads?provider_id=${providerId}&page_size=20`);
   const [subjectId, setSubjectId] = useState("");
   const [progress, setProgress] = useState<number | null>(null);
+  const [layout, setLayout] = useState<Layout | "">("");
   const file = useRef<HTMLInputElement>(null);
+  const answerKey = useRef<HTMLInputElement>(null);
+  const solutions = useRef<HTMLInputElement>(null);
   const up = useAction();
   const items = list.data?.items ?? [];
   const busy = items.some(isBusy);
@@ -28,18 +39,26 @@ export function PaperReads({ providerId, branchId, branchField, subjects }: { pr
     return () => clearInterval(timer);
   }, [busy, list.reload]);
   const upload = () => up.run(async () => {
+    if (!layout) throw new Error("Choose what you are uploading first.");
     const f = file.current?.files?.[0];
     if (!f) throw new Error("Choose the paper (PDF or Word) first.");
+    const key = layout === "THREE" ? answerKey.current?.files?.[0] : undefined;
+    const solved = layout === "TWO" || layout === "THREE" ? solutions.current?.files?.[0] : undefined;
+    if (layout === "TWO" && !solved) throw new Error("Choose the answers and solutions file.");
+    if (layout === "THREE" && !key && !solved) throw new Error("Choose the answer key, the solutions file, or both.");
     if (!subjectId) throw new Error("Choose the subject.");
     const form = new FormData();
     form.append("file", f);
+    form.append("layout", layout);
+    if (key) form.append("answer_key", key);
+    if (solved) form.append("solutions", solved);
     form.append("subject_id", subjectId);
     form.append("target", "BRANCH");
     form.append("branch_id", branchId);
     setProgress(0);
     try {
       await api<ReadJob>("/api/v1/paper-reads", { method: "POST", form });
-      if (file.current) file.current.value = "";
+      for (const input of [file, answerKey, solutions]) if (input.current) input.current.value = "";
       list.reload();                                            // the new paper appears in the list; its reading is followed there
     } finally { setProgress(null); }
   });
@@ -49,17 +68,26 @@ export function PaperReads({ providerId, branchId, branchField, subjects }: { pr
     <Card>
       <h2>Read a paper (PDF or Word)</h2>
       <p className="muted small">
-        The paper is read in the background, up to 100 pages. Then you check every question beside the page it came from, correct it and confirm it.
+        The paper is read in the background, up to 100 pages. Answers and solutions can be uploaded with it (PDF, Word, Excel or CSV), only at the same time. Then you check every question beside the page it came from, correct it and confirm it.
         The paper can be made only when every question is confirmed. Nothing enters the Question Bank.
       </p>
       {can("paper.upload") && (
         <div className="row" style={{ alignItems: "flex-end", gap: "1rem", flexWrap: "wrap" }}>
           {branchField}
+          <SelectField label="What are you uploading?" value={layout} onChange={(e) => setLayout(e.target.value as Layout | "")}>
+            <option value="">Choose…</option>
+            {LAYOUTS.map(([value, words]) => <option key={value} value={value}>{words}</option>)}
+          </SelectField>
           <SelectField label="Subject for the paper" value={subjectId} onChange={(e) => setSubjectId(e.target.value)}>
             <option value="">Choose…</option>
             {subjects.map((s) => <option key={s.subject_id} value={s.subject_id}>{s.name}</option>)}
           </SelectField>
-          <div className="field"><label htmlFor="paper-read-file">Paper file</label><input id="paper-read-file" type="file" ref={file} accept=".pdf,.docx,application/pdf" /></div>
+          {layout && <div className="field"><label htmlFor="paper-read-file">Paper file</label><input id="paper-read-file" type="file" ref={file} accept=".pdf,.docx,application/pdf" /></div>}
+          {layout === "THREE" && <div className="field"><label htmlFor="paper-read-key">Answer key file</label><input id="paper-read-key" type="file" ref={answerKey} accept={ANSWER_TYPES} /></div>}
+          {(layout === "TWO" || layout === "THREE") && (
+            <div className="field"><label htmlFor="paper-read-solutions">{layout === "TWO" ? "Answers and solutions file" : "Solutions file"}</label>
+              <input id="paper-read-solutions" type="file" ref={solutions} accept={ANSWER_TYPES} /></div>
+          )}
           <Button onClick={upload} busy={up.busy}>{progress === null ? "Upload and read" : "Uploading…"}</Button>
         </div>
       )}

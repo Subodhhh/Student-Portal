@@ -64,6 +64,10 @@ class PaperReadJob(Base):
     worker: Mapped[str | None] = mapped_column(String(120))
     paper_id: Mapped[UUID | None] = mapped_column(ForeignKey("papers.paper_id"))          # the paper made from this draft (status DONE)
     paper_version_id: Mapped[UUID | None] = mapped_column()
+    # the answer key / solutions files uploaded with the paper: {"layout": "ONE"|"TWO"|"THREE", "key": {...}, "solutions": {...}}
+    answer_files: Mapped[dict | None] = mapped_column(JSONType)
+    # staff asked for the text of some solution pictures: the reader worker picks these up (each question keeps its own state)
+    solutions_waiting: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     last_error: Mapped[str | None] = mapped_column(String(500))                   # safe summary; details stay in the worker's log
     created_by: Mapped[UUID] = mapped_column(nullable=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=utcnow, server_default=text("CURRENT_TIMESTAMP"))

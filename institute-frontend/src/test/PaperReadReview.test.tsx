@@ -126,11 +126,42 @@ describe("Paper reads", () => {
     renderApp("/papers?tab=imports");
     expect(await screen.findByText(/page 3 of 10/)).toBeTruthy();
     fireEvent.change(await screen.findByLabelText("Subject for the paper"), { target: { value: "phy" } });
+    fireEvent.change(screen.getByLabelText("What are you uploading?"), { target: { value: "PAPER" } });
     fireEvent.change(screen.getByLabelText("Paper file"), { target: { files: [new File(["%PDF-"], "mock.pdf")] } });
     fireEvent.click(screen.getByRole("button", { name: "Upload and read" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/api/v1/paper-reads")).toBe(true));
     const post = calls.find((c) => c.method === "POST")!;
-    expect(post.body).toEqual({ file: "mock.pdf", subject_id: "phy", target: "BRANCH", branch_id: "b1" });
+    expect(post.body).toEqual({ file: "mock.pdf", subject_id: "phy", target: "BRANCH", branch_id: "b1", layout: "PAPER" });
+  });
+
+  it("asks what is being uploaded first and shows one file box for each file of that layout", async () => {
+    stubApi({ ...common, "/api/v1/auth/me": PA, "/api/v1/paper-reads": page([]) });
+    renderApp("/papers?tab=imports");
+    const what = await screen.findByLabelText("What are you uploading?");
+    const boxes = () => ["Paper file", "Answer key file", "Solutions file", "Answers and solutions file"].filter((label) => screen.queryByLabelText(label));
+    expect(boxes()).toEqual([]);
+    for (const [layout, expected] of [["ONE", ["Paper file"]], ["TWO", ["Paper file", "Answers and solutions file"]],
+      ["THREE", ["Paper file", "Answer key file", "Solutions file"]]] as const) {
+      fireEvent.change(what, { target: { value: layout } });
+      expect(boxes()).toEqual(expected);
+    }
+  });
+
+  it("offers the solution picture, reads it as text on request, and uses that text only when told", async () => {
+    const data = { ...MCQ, solution_image: "c".repeat(64), use_solution_picture: true, solution_pages: [2], solution_read: "done", solution_reading: "Two and two is four." };
+    const calls = stubApi({ ...common, "/api/v1/auth/me": PA, "/api/v1/paper-reads": page([JOB]), "/api/v1/paper-reads/j1": JOB,
+      "/api/v1/paper-reads/j1/questions": page([{ number: 1, data, flags: [], confirmed: false, problem: null }]), "PUT /api/v1/paper-reads/j1/questions/1": { number: 1 },
+      "POST /api/v1/paper-reads/j1/questions/1/read-solution": { number: 1 } });
+    renderApp("/papers/reads/j1");
+    expect(await screen.findByAltText("Solution picture")).toBeTruthy();
+    expect(screen.queryByLabelText("Solution text")).toBeNull();                       // the picture is what students see
+    fireEvent.click(screen.getByRole("button", { name: "Read as text" }));
+    await waitFor(() => expect(calls.some((c) => c.path.endsWith("/read-solution"))).toBe(true));
+    fireEvent.click(screen.getByRole("button", { name: "Use this text" }));
+    expect((screen.getByLabelText("Solution text") as HTMLTextAreaElement).value).toBe("Two and two is four.");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    expect(calls.find((c) => c.method === "PUT")!.body).toMatchObject({ solution: "Two and two is four.", use_solution_picture: false });
   });
 
   it("reviews a question beside its page: fix the answer, confirm it, and the paper waits for the rest", async () => {

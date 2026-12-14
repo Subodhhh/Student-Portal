@@ -110,6 +110,7 @@ class QuestionReview(BaseModel):
     content: dict | None = None
     answer_key: dict | None = None
     explanation: str | None = None       # the solution, in the review only
+    explanation_image: str | None = None      # the solution as a picture, in the review only
 
 
 class ResultDetailsResponse(BaseModel):

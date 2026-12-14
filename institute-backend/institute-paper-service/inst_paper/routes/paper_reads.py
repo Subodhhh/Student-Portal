@@ -1,6 +1,9 @@
 """Question paper upload: staff upload a PDF or Word paper, a worker reads it into a draft, staff review the draft.
 
-    POST /paper-reads                    upload a paper (streamed to disk; reading starts in the background)
+    POST /paper-reads                    upload a paper, with its answer key / solutions files if any (streamed to disk; reading
+                                         starts in the background). `layout` says which files come: PAPER (no answers), ONE (answers
+                                         and solutions are inside the paper), TWO (paper + answers-and-solutions file), THREE
+                                         (paper + answer key and/or solutions file)
     GET  /paper-reads                    the papers uploaded for one provider / the platform, newest first
     GET  /paper-reads/{id}               one upload: its status and progress (the screen polls this)
     GET  /paper-reads/{id}/questions     the questions read so far, in paper order
@@ -15,6 +18,7 @@ Review (only while the job is in REVIEW; nothing here changes the Question Bank)
     DELETE /paper-reads/{id}/questions/{n}           delete a question
     POST   /paper-reads/{id}/questions/{n}/move      change its position
     POST   /paper-reads/{id}/pictures                staff add or replace a picture (an image file in, a picture id out)
+    POST   /paper-reads/{id}/questions/{n}/read-solution   ask the reader for the text of a solution picture
     POST   /paper-reads/{id}/confirm-all             confirm every question that has no flag and no problem
     POST   /paper-reads/{id}/create-paper            once every question is confirmed: make the paper
 
@@ -48,7 +52,7 @@ from inst_paper.routes.bulk_imports import _stored_ip, _target
 from inst_paper.routes.papers import AnswerPolicy, PaperBuildIn, _branch, _check_subject, _scope_global, build_paper
 from inst_paper.services import bulk_import, paper_read
 from inst_paper.services import paper_read_questions as drafts
-from inst_paper.services import bank_access
+from inst_paper.services import bank_access, bulk_reader
 from inst_paper.services.image_assets import image_bytes, store_images
 from inst_paper.services.question_images import MAX_IMAGE_BYTES, ImageProblem, check_image
 
@@ -56,6 +60,9 @@ router = APIRouter(prefix="/api/v1", tags=["Question paper upload"])
 
 # The file type is decided by the first bytes, never by the name: a real PDF starts with "%PDF-", a real Word file is a zip package.
 FORMATS = {".pdf": ("PDF", b"%PDF-"), ".docx": ("DOCX", b"PK\x03\x04")}
+# the answer key and the solutions file may also be a spreadsheet (a CSV file has no signature: it must simply be readable text)
+ANSWER_FORMATS = {**FORMATS, ".xlsx": ("XLSX", b"PK\x03\x04"), ".csv": ("CSV", b"")}
+MAX_CSV_BYTES = 5 * 1024 * 1024
 
 
 class JobOut(BaseModel):
@@ -96,9 +103,9 @@ def _job(db: Session, p: Principal, job_id: UUID) -> PaperReadJob:
     return job
 
 
-def _save_upload(file: UploadFile, workdir: str, magic: bytes) -> tuple[str, int]:
+def _save_upload(file: UploadFile, workdir: str, magic: bytes, save_as: str = "upload") -> tuple[str, int]:
     """Copy the upload to a temporary file in 1 MiB pieces, stopping at the size limit. Returns (path, size)."""
-    path = os.path.join(workdir, "upload")
+    path = os.path.join(workdir, save_as)
     size = 0
     with open(path, "wb") as out:
         while piece := file.file.read(1024 * 1024):
@@ -123,9 +130,49 @@ def _check_pdf_pages(path: str) -> None:
         raise api_error(422, "TOO_MANY_PAGES", f"The paper has {pages} pages; the limit is {settings.paper_read_max_pages}.")
 
 
+def _extra_files(layout: str, answer_key: UploadFile | None, solutions: UploadFile | None) -> dict[str, UploadFile]:
+    """The files that come with the paper, checked against the chosen layout."""
+    given = {role: f for role, f in (("key", answer_key), ("solutions", solutions)) if f is not None and f.filename}
+    if layout in ("PAPER", "ONE") and given:
+        raise api_error(422, "WRONG_FILES", "This layout takes the question paper only.")
+    if layout == "TWO" and set(given) != {"solutions"}:
+        raise api_error(422, "WRONG_FILES", "Upload the question paper and the answers-and-solutions file.")
+    if layout == "THREE" and not given:
+        raise api_error(422, "WRONG_FILES", "Upload the answer key, the solutions file, or both.")
+    return given
+
+
+def _check_extra(file: UploadFile, workdir: str, role: str) -> tuple[str, str, str]:
+    """One answer key / solutions file: the same kind of checks as the paper. Returns (saved path, format, file name)."""
+    name = os.path.basename(file.filename or "")[:255]
+    file_format, magic = ANSWER_FORMATS.get(os.path.splitext(name.lower())[1], (None, None))
+    if file_format is None:
+        raise api_error(422, "UNSUPPORTED_FORMAT", "Answers and solutions can be a PDF, Word (.docx), Excel (.xlsx) or CSV file.")
+    path, size = _save_upload(file, workdir, magic, save_as=role)
+    if file_format == "PDF":
+        _check_pdf_pages(path)
+    elif file_format == "XLSX":
+        try:
+            bulk_reader.OfficeFile(path, "XLSX").close()          # no macros, embedded objects, zip bombs
+        except bulk_reader.FileRejected as exc:
+            raise api_error(422, "INVALID_FILE", str(exc))
+    elif file_format == "CSV":
+        try:
+            if size > MAX_CSV_BYTES:
+                raise api_error(413, "FILE_TOO_LARGE", "The CSV file is larger than 5 MB.")
+            with open(path, encoding="utf-8-sig") as saved:
+                if "\x00" in saved.read():
+                    raise ValueError
+        except ValueError:                                        # also UnicodeDecodeError
+            raise api_error(422, "INVALID_FILE", "The CSV file is not readable text. Save it as “CSV UTF-8”.")
+    return path, file_format, name
+
+
 @router.post("/paper-reads", response_model=JobOut, status_code=202)
 def upload(file: UploadFile = File(...), subject_id: UUID = Form(...), target: Literal["GLOBAL", "PROVIDER", "BRANCH"] = Form(...),
            provider_id: UUID | None = Form(default=None), branch_id: UUID | None = Form(default=None),
+           layout: Literal["PAPER", "ONE", "TWO", "THREE"] = Form(default="PAPER"),
+           answer_key: UploadFile | None = File(default=None), solutions: UploadFile | None = File(default=None),
            p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
     """Store the paper and queue it for reading. Nothing is read in this request."""
     scope, provider_id, branch_id = _target(db, p, target, provider_id, branch_id, subject_id)
@@ -133,6 +180,7 @@ def upload(file: UploadFile = File(...), subject_id: UUID = Form(...), target: L
     file_format, magic = FORMATS.get(os.path.splitext(name.lower())[1], (None, None))
     if file_format is None:
         raise api_error(422, "UNSUPPORTED_FORMAT", "Upload the paper as a PDF or a Word (.docx) file.")
+    extra = _extra_files(layout, answer_key, solutions)
     if paper_read.active_jobs(db, provider_id) >= settings.paper_read_max_active_jobs:
         raise api_error(429, "TOO_MANY_PAPERS", "Wait until a paper being read has finished before uploading another.")
     if paper_read.jobs_waiting_for_review(db, provider_id) >= settings.paper_read_max_review_jobs:
@@ -141,19 +189,27 @@ def upload(file: UploadFile = File(...), subject_id: UUID = Form(...), target: L
         path, size = _save_upload(file, workdir, magic)
         if file_format == "PDF":
             _check_pdf_pages(path)
+        checked = {role: _check_extra(f, workdir, role) for role, f in extra.items()}       # all files are checked before any is kept
         job_id = uuid4()
         key = paper_read.source_key(job_id, file_format)
+        answer_files = None if layout == "PAPER" else {"layout": layout}
+        store = get_object_store()
         try:
-            get_object_store().put_file(key, path, paper_read.MIME_OF[file_format])
+            store.put_file(key, path, paper_read.MIME_OF[file_format])
+            for role, (extra_path, extra_format, extra_name) in checked.items():
+                extra_key = paper_read.answer_key_of(job_id, role, extra_format)
+                store.put_file(extra_key, extra_path, paper_read.MIME_OF[extra_format])
+                answer_files[role] = {"key": extra_key, "format": extra_format, "name": extra_name}
         except ObjectStoreError:
             raise api_error(503, "STORE_UNAVAILABLE", "The paper could not be stored right now. Try again shortly.")
         job = PaperReadJob(job_id=job_id, scope=scope, provider_id=provider_id, branch_id=branch_id, subject_id=subject_id,
                            file_format=file_format, file_name=name, source_key=key, source_size=size,
-                           source_sha256=bulk_import.sha256_of_file(path), created_by=p.staff_id, created_ip=_stored_ip(p))
+                           source_sha256=bulk_import.sha256_of_file(path), answer_files=answer_files, created_by=p.staff_id,
+                           created_ip=_stored_ip(p))
     db.add(job)
     db.commit()
     audit.record(db, "paper_read.upload", "SUCCESS", actor=p.staff_id, target_type="paper_read", target_id=job.job_id,
-                 provider_id=job.provider_id, branch_id=job.branch_id, ip=p.ip, details={"file_name": name, "size": size, "format": file_format})
+                 provider_id=job.provider_id, branch_id=job.branch_id, ip=p.ip, details={"file_name": name, "size": size, "format": file_format, "layout": layout})
     return _out(job)
 
 
@@ -262,6 +318,8 @@ class QuestionEdit(BaseModel):
     answer: str | list[str] | dict | None = None
     nat: dict | None = None
     solution: str | None = Field(default=None, max_length=5000)
+    solution_image: str | None = Field(default=None, pattern="^[0-9a-f]{64}$")     # None keeps the solution picture
+    use_solution_picture: bool | None = None   # students see the solution picture (True) or the solution text; None keeps it
     use_picture: bool | None = None            # build the question from its picture version; None keeps what it was
     picture_version: PictureVersion | None = None      # the question as pictures (a picture of the question, a picture or text per option); None keeps it
 
@@ -317,14 +375,21 @@ def edit_question(job_id: UUID, number: int, body: QuestionEdit, p: Principal = 
     job = _review_job(db, p, job_id)
     row = _row(db, job, number)
     changes = body.model_dump()
-    for key in ("use_picture", "picture_version"):                     # not sent: keep what the question has
+    for key in ("use_picture", "picture_version", "solution_image", "use_solution_picture"):   # not sent: keep what the question has
         if changes[key] is None:
             del changes[key]
     if changes.get("use_picture") and not (changes.get("picture_version") or row.data.get("picture_version")):
         raise api_error(422, "NO_PICTURE", "This question has no picture version.")
     new = {**row.data, **changes}
+    if new.get("use_solution_picture") and not new.get("solution_image"):
+        raise api_error(422, "NO_PICTURE", "This question has no solution picture.")
+    added = drafts.pictures_used(new) - drafts.pictures_used(row.data)
+    if new.get("solution_image") != row.data.get("solution_image"):
+        added.add(new["solution_image"])
+        new.pop("solution_read", None)                    # text read from the previous picture no longer belongs here
+        new.pop("solution_reading", None)
     store = get_object_store()
-    for picture_id in drafts.pictures_used(new) - drafts.pictures_used(row.data):      # only this paper's own pictures may be used
+    for picture_id in added:                              # only this paper's own pictures may be used
         if not store.exists(paper_read.picture_key(job.job_id, picture_id)):
             raise api_error(422, "UNKNOWN_PICTURE", "That picture does not belong to this paper.")
     row.data, row.confirmed = new, False
@@ -493,6 +558,22 @@ def add_existing(job_id: UUID, body: AddExistingIn, p: Principal = Depends(get_p
     return {"added": added, "first_number": len(items) - added + 1 if added else None, "skipped": skipped}
 
 
+@router.post("/paper-reads/{job_id}/questions/{number}/read-solution", status_code=202)
+def read_solution(job_id: UUID, number: int, p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+    """Queue one solution picture for the reader. The text arrives later as `solution_reading`; it never replaces what staff typed."""
+    job = _review_job(db, p, job_id)
+    row = _row(db, job, number)
+    if not row.data.get("solution_image"):
+        raise api_error(422, "NO_PICTURE", "This question has no solution picture.")
+    row.data = {**row.data, "solution_read": "waiting"}
+    db.flush()                                            # the question first, then the job: the same order the reader locks them in
+    # written even when the job already says True, because the reader may be clearing the flag right now
+    db.execute(update(PaperReadJob).where(PaperReadJob.job_id == job.job_id).values(solutions_waiting=True))
+    db.commit()
+    _record(db, p, job, "read_solution", number=number)
+    return {"number": number, "solution_read": "waiting"}
+
+
 @router.delete("/paper-reads/{job_id}/questions/{number}", status_code=204)
 def delete_question(job_id: UUID, number: int, p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
     job = _review_job(db, p, job_id)
@@ -607,12 +688,13 @@ def _create_question(db: Session, job: PaperReadJob, c: dict, assets: dict[str, 
     db.add(question)
     db.flush()
     stem_picture = assets[c["stem_picture"]] if c["stem_picture"] else None
+    solution_picture = assets[c["solution_picture"]] if c["solution_picture"] else None
     if c["question_type"] == qtypes.MCQ:
         by_letter = {o["id"]: o for o in c["options"]}
         picture = lambda letter: assets[by_letter[letter]["image"]] if by_letter[letter]["image"] else None      # noqa: E731
         version = QuestionVersion(question_id=question.question_id, version_no=1, stem=c["stem"], correct_option=c["answer"],
-                                  explanation=c["explanation"], created_by=p.staff_id, stem_image_id=stem_picture,
-                                  **{f"option_{x.lower()}": by_letter[x]["text"] for x in "ABCD"},
+                                  explanation=c["explanation"], explanation_image_id=solution_picture, created_by=p.staff_id,
+                                  stem_image_id=stem_picture, **{f"option_{x.lower()}": by_letter[x]["text"] for x in "ABCD"},
                                   **{f"option_{x.lower()}_image_id": picture(x) for x in "ABCD"})
         links = {}
     else:
@@ -621,7 +703,8 @@ def _create_question(db: Session, job: PaperReadJob, c: dict, assets: dict[str, 
             if option["image"]:
                 option["image"] = str(assets[option["image"]])
         version = QuestionVersion(question_id=question.question_id, version_no=1, stem=c["stem"], option_a="", option_b="", option_c="",
-                                  option_d="", correct_option=None, explanation=c["explanation"], created_by=p.staff_id,
+                                  option_d="", correct_option=None, explanation=c["explanation"], explanation_image_id=solution_picture,
+                                  created_by=p.staff_id,
                                   stem_image_id=stem_picture, question_type=c["question_type"], content=content, answer_key=c["answer"],
                                   schema_version=qtypes.SCHEMA_VERSION)
         links = {f"option_{o['id'].lower()}": UUID(o["image"]) for o in (content or {}).get("options", []) if o["image"]}

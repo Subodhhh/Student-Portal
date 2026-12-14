@@ -40,7 +40,8 @@ def require_service_key(x_service_key: str | None = Header(default=None)) -> Non
 router = APIRouter(prefix="/internal/v1", tags=["Internal"], dependencies=[Depends(require_service_key)])
 
 
-IMAGE_FIELDS = {"question": "question_image", "A": "option_a_image", "B": "option_b_image", "C": "option_c_image", "D": "option_d_image"}
+IMAGE_FIELDS = {"question": "question_image", "A": "option_a_image", "B": "option_b_image", "C": "option_c_image", "D": "option_d_image",
+                "explanation": "explanation_image"}
 CHECKSUM = "^[0-9a-f]{64}$"
 
 
@@ -53,7 +54,7 @@ class QuestionIn(BaseModel):
     # and the scoring `scheme`.
     type: str = Field(default=qtypes.MCQ, pattern="^(MCQ_SINGLE|MCQ_MULTI|NUMERICAL)$")
     options: dict[str, str] = Field(default_factory=dict)
-    # pictures by field ("question", "A".."D") -> checksum of a picture sent first to PUT /question-images/{checksum}
+    # pictures by field ("question", "A".."D", "explanation") -> checksum of a picture sent first to PUT /question-images/{checksum}
     images: dict[str, str] = Field(default_factory=dict)
     correct: str | None = Field(default=None, pattern="^[ABCD]$")
     content: dict | None = None
@@ -197,7 +198,7 @@ def _check_typed(q) -> None:
     except qtypes.QuestionTypeError as exc:
         raise HTTPException(status_code=422, detail=f"Question {q.order}: {exc.message}")
     pictures = [o["image"] for o in q.content.get("options", []) if o.get("image")]
-    if set(q.images) - {"question"} or any(not re.fullmatch(CHECKSUM, c) for c in [*q.images.values(), *pictures]):
+    if set(q.images) - {"question", "explanation"} or any(not re.fullmatch(CHECKSUM, c) for c in [*q.images.values(), *pictures]):
         raise HTTPException(status_code=422, detail="MSQ/NAT pictures: the question picture and option pictures as SHA-256 checksums")
     if not q.text.strip() and "question" not in q.images:
         raise HTTPException(status_code=422, detail="Each question needs its text or its picture")

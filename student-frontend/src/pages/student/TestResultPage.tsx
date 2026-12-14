@@ -104,6 +104,7 @@ interface QuestionReview {
   content?: { options?: { id: string; text: string | null; image?: string | null }[]; unit?: string | null } | null;
   answer_key?: { correct?: string[] } | null;
   explanation?: string | null;
+  explanation_image?: string | null;
 }
 
 /** An MSQ's options with what the student chose and what was correct; a NAT's answer with its unit. */
@@ -690,10 +691,17 @@ export default function TestResultPage() {
 
                     </div>
                     )}
-                    {question.explanation && (
+                    {(question.explanation || question.explanation_image) && (
                       <div className="question-solution">
                         <strong>Solution</strong>
-                        <MathText as="p" text={question.explanation} />
+                        {question.explanation && <MathText as="p" text={question.explanation} />}
+                        {question.explanation_image && result?.test_id && (
+                          <img
+                            className="question-image"
+                            src={`${TEST_API_URL}/tests/${result.test_id}/images/${question.explanation_image}`}
+                            alt="Solution"
+                          />
+                        )}
                       </div>
                     )}
 

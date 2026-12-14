@@ -27,7 +27,7 @@ def alias(db, node: str, parent: str, text: str, provider: str = "null") -> None
 def test_names_are_unique_per_parent_and_per_list(db):
     at_0016_with_a_chapter(db)
     run(db, "paper", "upgrade", "head")
-    assert head(db) == PAPER_HEAD == "0021_paper_read_jobs"
+    assert head(db) == PAPER_HEAD == "0022_answers_and_solutions"
     mine = f"'{PROVIDER}'"
     platform = chapter(db, "Mechanics")
     shared = topic(db, "Dynamics", platform)                                   # the platform's topic ...

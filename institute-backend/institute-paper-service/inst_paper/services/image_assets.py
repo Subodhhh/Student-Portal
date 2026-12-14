@@ -71,7 +71,7 @@ def image_bytes(asset: QuestionImageAsset) -> bytes:
 def referenced_by_question(asset_id) -> "object":
     """SQL condition: some question version shows this picture."""
     return exists().where(or_(*(getattr(QuestionVersion, c) == asset_id for c in (
-        "stem_image_id", "option_a_image_id", "option_b_image_id", "option_c_image_id", "option_d_image_id"))))
+        "stem_image_id", "option_a_image_id", "option_b_image_id", "option_c_image_id", "option_d_image_id", "explanation_image_id"))))
 
 
 def sweep_unreferenced(db: Session, dry_run: bool = True, now=None) -> dict:

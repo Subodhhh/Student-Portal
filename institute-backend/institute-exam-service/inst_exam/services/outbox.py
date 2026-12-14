@@ -148,6 +148,7 @@ def build_payload(db: Session, exam_version_id: UUID, operation: str = "PUBLISH"
         rows = [q for q, _question_type in rows]
         # picture asset id -> its checksum (the Student service names pictures by content); bytes are never loaded here
         ids = {getattr(q, c) for q in rows for c in IMAGE_FIELD_COLUMNS.values() if getattr(q, c) is not None}
+        ids |= {q.explanation_image_id for q in rows if q.explanation_image_id is not None}
         ids |= {UUID(str(o["image"])) for q in rows for o in (q.content or {}).get("options", []) if o.get("image")}
         checksums = dict(db.execute(select(QuestionImageAsset.asset_id, QuestionImageAsset.checksum)
                                     .where(QuestionImageAsset.asset_id.in_(ids))).all()) if ids else {}
@@ -156,6 +157,8 @@ def build_payload(db: Session, exam_version_id: UUID, operation: str = "PUBLISH"
             marks, negative = question_marks(marking, p.subject_id, question_types[q.question_version_id], q)
             total_marks += marks
             pictures = {f: checksums[getattr(q, c)] for f, c in IMAGE_FIELD_COLUMNS.items() if getattr(q, c) is not None}
+            if q.explanation_image_id is not None:          # the solution picture: the student sees it only in the review
+                pictures["explanation"] = checksums[q.explanation_image_id]
             qtype = q.question_type or qtypes.MCQ
             if qtype == qtypes.MCQ:
                 body = {"options": {"A": q.option_a, "B": q.option_b, "C": q.option_c, "D": q.option_d}, "correct": q.correct_option}

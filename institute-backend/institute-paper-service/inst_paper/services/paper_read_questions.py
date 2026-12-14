@@ -8,6 +8,9 @@ A draft question (PaperReadQuestion.data) looks like this - the reader fills it 
      "answer": MCQ: "B"   MSQ: ["A", "C"]   NAT: {"value": "9.8", "tolerance": {"kind": "ABS", "amount": "0.05"}},
      "nat": {"format": "DECIMAL", "decimals": 2, "unit": "m/s"}      (NAT only, optional)
      "solution": "..." | None,
+     "solution_image": "<picture id>", "use_solution_picture": bool, "solution_pages": [n]   (when a solution came with the paper)
+     "solution_read": "waiting" | "done" | "failed", "solution_reading": "..."   (staff asked the reader for the picture's text)
+     "printed_number": n        (the number printed on the paper: what answers and solutions are matched by)
      "picture_version": {"stem": [...], "options": [...]} | None, "use_picture": bool, "picture_reason": "..." | None}
         (the same question as pictures: a picture of the question and a picture for each option the PDF could not confirm; see shown_parts)
 
@@ -78,9 +81,11 @@ def convert(data: dict) -> dict:
             content, key = qtypes.validate(qtypes.MCQ, None, answer)
     except qtypes.QuestionTypeError as e:
         raise Problem(e.message)
-    solution = _text(data.get("solution"), "The solution") or None
+    solution_picture = data.get("solution_image") if data.get("use_solution_picture") else None
+    # students see one version of the solution: the picture when chosen, else the text
+    solution = None if solution_picture else _text(data.get("solution"), "The solution") or None
     return {"question_type": question_type, "stem": stem, "stem_picture": pictures[0] if pictures else None, "options": options,
-            "answer": key, "content": content, "explanation": solution}
+            "answer": key, "content": content, "explanation": solution, "solution_picture": solution_picture}
 
 
 def problem_of(data: dict) -> str | None:
@@ -99,7 +104,10 @@ def shown_parts(data: dict) -> dict:
 
 def pictures_used(data: dict) -> set[str]:
     shown = shown_parts(data)
-    return {p["value"] for p in shown.get("stem") or [] if p.get("type") == "image"} | {o["image"] for o in shown.get("options") or [] if o.get("image")}
+    used = {p["value"] for p in shown.get("stem") or [] if p.get("type") == "image"} | {o["image"] for o in shown.get("options") or [] if o.get("image")}
+    if data.get("use_solution_picture") and data.get("solution_image"):
+        used.add(data["solution_image"])
+    return used
 
 
 # ------------------------------------------------------------------ the list: add, delete, move
@@ -159,4 +167,6 @@ def draft_from_version(v, picture) -> dict:
         data["answer"] = list((v.answer_key or {}).get("correct", []))
     else:
         data["nat"], data["answer"] = v.content, v.answer_key
+    if v.explanation_image_id:
+        data["solution_image"], data["use_solution_picture"] = picture(v.explanation_image_id), True
     return data

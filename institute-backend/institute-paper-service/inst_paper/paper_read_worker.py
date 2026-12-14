@@ -33,6 +33,13 @@ def run_once(reader=None) -> dict:
             paper_read.run_job(db, job, store, WORKER_ID, reader or paper_read.load_reader())
             db.refresh(job)
             out = {"job": str(job.job_id), "status": job.status}
+        elif waiting := paper_read.waiting_solutions(db):              # no paper is waiting: read the solutions staff asked for
+            try:
+                paper_read.read_solutions(db, waiting, store, reader or paper_read.load_reader())
+                out = {"job": str(waiting.job_id), "status": waiting.status}
+            except Exception:                               # noqa: BLE001  (e.g. the model cannot start: retried after a pause)
+                db.rollback()
+                log.exception("reading solutions failed")
         try:
             out.update(paper_read.housekeeping(db, store))
         except Exception:                                   # noqa: BLE001  (housekeeping never stops the worker)

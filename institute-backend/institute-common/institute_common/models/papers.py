@@ -314,6 +314,9 @@ class QuestionVersion(Base):
     # pictures (question_image_assets); a field may have text, a picture or (the question) both. Text columns stay NOT NULL: a
     # picture-only option stores "" as its text.
     stem_image_id: Mapped[UUID | None] = mapped_column(ForeignKey("question_image_assets.asset_id"))
+    # the solution as a picture (shown with `explanation`, only where the answer may be seen); not part of IMAGE_FIELD_COLUMNS, whose
+    # pictures students see during the test
+    explanation_image_id: Mapped[UUID | None] = mapped_column(ForeignKey("question_image_assets.asset_id"))
     option_a_image_id: Mapped[UUID | None] = mapped_column(ForeignKey("question_image_assets.asset_id"))
     option_b_image_id: Mapped[UUID | None] = mapped_column(ForeignKey("question_image_assets.asset_id"))
     option_c_image_id: Mapped[UUID | None] = mapped_column(ForeignKey("question_image_assets.asset_id"))

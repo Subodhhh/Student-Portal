@@ -4,7 +4,7 @@ import { ApiError, api } from "./api";
 
 export type QuestionVersion = {
   question_version_id: string; question_id: string; version_no: number; stem: string; option_a: string; option_b: string; option_c: string; option_d: string;
-  correct_option: string | null; explanation: string | null; topic: string | null; marks_positive: string | null; marks_negative: string | null;   // null: marks are decided by the test
+  correct_option: string | null; explanation: string | null; explanation_image_id?: string | null; topic: string | null; marks_positive: string | null; marks_negative: string | null;   // null: marks are decided by the test
   answers_hidden?: boolean;   // a Global Test question before the provider's review point
   // pictures, served by the authorised GET /question-images/{id}; null: the field has no picture
   stem_image_id?: string | null; option_a_image_id?: string | null; option_b_image_id?: string | null;

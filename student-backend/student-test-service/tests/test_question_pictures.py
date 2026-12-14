@@ -2,6 +2,7 @@
 references pictures by checksum, and a student gets a picture only for a test they may open.
 Run with dummy env and an in-memory DB:  DATABASE_URL=sqlite:// pytest tests/test_question_pictures.py"""
 import hashlib
+from datetime import datetime, timedelta, timezone
 import uuid
 
 import pytest
@@ -11,6 +12,10 @@ from app.main import app
 from app.models import question as question_models
 from app.routes import test as test_routes
 from tests.test_internal_exams import H, env, payload  # noqa: F401  (shared fixtures)
+
+from sqlalchemy import text
+
+from app.models.test import Test
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"picture bytes"
 SHA = hashlib.sha256(PNG).hexdigest()
@@ -121,3 +126,29 @@ def test_a_solution_is_stored_with_the_question_but_never_served_in_the_attempt(
     assert rows == {1: "Use \\(v = u + at\\).", 2: None}
     from app.schemas.question import QuestionResponse
     assert "explanation" not in QuestionResponse.model_fields
+
+
+def test_a_solution_picture_is_served_only_in_the_review(env, monkeypatch):
+    """It gives the answer away: only after the test has closed, and only to a student who submitted it."""
+    client, Session = env
+    put(client)
+    body = payload()
+    body["questions"][0]["images"] = {"explanation": SHA}
+    assert client.post("/internal/v1/exams", json=body, headers=H).status_code in (200, 201)
+    test_id = body["exam_version_id"]
+    with Session() as db:
+        db.execute(text("CREATE TABLE IF NOT EXISTS test_attempts (test_id TEXT, student_id TEXT, status TEXT)"))
+        db.execute(text("INSERT INTO test_attempts VALUES (:t, 'S1', 'SUBMITTED')"), {"t": str(test_id)})
+        db.commit()
+    monkeypatch.setattr(test_routes, "get_test_for_student", lambda db, test_id, student_id: True)
+
+    def status(student: str, closes: timedelta) -> int:
+        with Session() as db:
+            db.get(Test, uuid.UUID(str(test_id))).end_at = datetime.now(timezone.utc) + closes
+            db.commit()
+        app.dependency_overrides[get_current_student] = lambda: student
+        return client.get(f"/tests/{test_id}/images/{SHA}").status_code
+
+    assert status("S1", timedelta(days=1)) == 404          # others can still take the test
+    assert status("S1", timedelta(days=-1)) == 200
+    assert status("S2", timedelta(days=-1)) == 404         # never submitted it

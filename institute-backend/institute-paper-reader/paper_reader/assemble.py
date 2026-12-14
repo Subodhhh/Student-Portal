@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Callable, Protocol
 
-from paper_reader import cleaning, columns, compare, missed, numbering, option_cut, sections
+from paper_reader import answers, cleaning, columns, compare, missed, numbering, option_cut, sections
 from paper_reader import question as question_builder
 from paper_reader.blocks import Block
 
@@ -33,6 +33,7 @@ class PageSource(Protocol):
 @dataclass
 class Assembled:
     questions: list[dict] = field(default_factory=list)          # {"number", "data", "flags"}
+    solutions: object = None                                # answers.Found: solutions printed in the paper itself (one-file layout)
     paper_flags: list[str] = field(default_factory=list)
     images: dict[str, bytes] = field(default_factory=dict)       # picture id (sha256 of the PNG) -> PNG bytes
     formulas: int = 0
@@ -68,7 +69,7 @@ def _scan_notes(blocks: list[Block], characters_of_page, page_count: int) -> lis
     return ["Page(s) " + ", ".join(map(str, scanned)) + " are scans (no text of their own), so their reading could not be compared with the PDF. Check those questions carefully."]
 
 
-def assemble(blocks: list[Block], pages: PageSource, check_equations: EquationChecker | None = None) -> Assembled:
+def assemble(blocks: list[Block], pages: PageSource, check_equations: EquationChecker | None = None, with_solutions: bool = False) -> Assembled:
     result = Assembled()
 
     def save_picture(block: Block) -> str:
@@ -148,7 +149,25 @@ def assemble(blocks: list[Block], pages: PageSource, check_equations: EquationCh
 
     layout = sections.split(blocks, found.starts)
     tools = question_builder.Tools(save_picture, pages.text_under, picture_version if hasattr(pages, "page_width") else None)
-    result.questions = [question_builder.build(s, found.style, layout.paper_hints, tools) for s in layout.segments]
+    solutions = answers.Found() if with_solutions else None
+    result.questions = []
+    for segment in layout.segments:
+        if solutions is not None:                              # the paper prints each solution under its question: cut it off first
+            segment.blocks, solution = answers.split_solution(segment.blocks)
+            if solution:
+                text = answers.solution_text(solution)
+                if answers.answer_in(text):
+                    solutions.solved[segment.number] = answers.answer_in(text)
+                if answers.without_answer_line(text):
+                    solutions.texts[segment.number] = answers.without_answer_line(text)
+                picture_id = save_region(solution) if hasattr(pages, "page_width") else None
+                if picture_id:
+                    solutions.pictures[segment.number] = result.images.pop(picture_id)
+                    solutions.where[segment.number] = sorted({b.page + 1 for b in solution})
+        question = question_builder.build(segment, found.style, layout.paper_hints, tools)
+        question["data"]["printed_number"] = segment.number
+        result.questions.append(question)
+    result.solutions = solutions
 
     # One note for the whole paper instead of a flag on every question: where nothing said what a question's type is, MCQ was assumed.
     assumed = sum(1 for q in result.questions if q["data"]["type_source"] == "default")

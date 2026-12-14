@@ -25,7 +25,7 @@ def an_older_database(db) -> None:
 def test_an_older_database_gets_the_column_and_both_tables(db):
     an_older_database(db)
     run(db, "paper", "upgrade", "head")
-    assert head(db) == PAPER_HEAD == "0021_paper_read_jobs"
+    assert head(db) == PAPER_HEAD == "0022_answers_and_solutions"
     assert sql(db, f"select paper_only from bank_questions where question_id = '{QUESTION}'") == [(False,)]      # still in the bank
     sql(db, f"insert into paper_read_jobs(job_id, scope, provider_id, branch_id, subject_id, file_format, file_name, source_size, source_sha256, created_by) "
             f"values ('00000000-0000-0000-0000-0000000000a1', 'PROVIDER', '{PROVIDER}', '{BRANCH}', '{SUBJECT}', 'PDF', 'p.pdf', 1, 'h', gen_random_uuid())")

@@ -160,6 +160,7 @@ function QuestionPreview({ questionId, subjectName, onClose }: { questionId: str
             : v.question_type === "MCQ_MULTI" ? `Marks: +${Number(v.marks_positive)} when exactly the correct options are chosen, otherwise 0 (never negative).`
             : `Marks: +${Number(v.marks_positive)} for a correct answer, −${Number(v.marks_negative)} for a wrong one, 0 if unanswered.`}</p>
           {v.explanation && <p className="small muted">Explanation: <MathText text={v.explanation} /></p>}
+          {v.explanation_image_id && <QuestionPicture assetId={v.explanation_image_id} alt="Solution picture" />}
           {v.answers_hidden && <Alert kind="info">This platform question is part of a Global Test. Its answer and explanation are hidden until your students' review window opens.</Alert>}
           {q.forked_from_question_id && <p className="small muted">Your provider's corrected copy of a question it does not own; the original is unchanged.</p>}
           <p className="small muted">Staff-only view. Students see answers and explanations only at result review, after the exam window closes.</p>

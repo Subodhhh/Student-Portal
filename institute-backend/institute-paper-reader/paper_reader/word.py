@@ -18,7 +18,7 @@ from typing import Callable
 from defusedxml.ElementTree import parse as parse_xml
 from PIL import Image
 
-from paper_reader import omml, word_preview
+from paper_reader import answers, omml, word_preview
 from paper_reader.assemble import assemble
 from paper_reader.blocks import Block
 
@@ -162,12 +162,12 @@ def page_count(path: str) -> int:
     return WordPaper(path).pages
 
 
-def read(path: str, on_progress: Callable[[int], None]):
-    """The paper service's ReadResult for a Word file."""
+def read(path: str, on_progress: Callable[[int], None], with_solutions: bool = False):
+    """The paper service's ReadResult for a Word file. `with_solutions`: the answer and solution are printed under each question."""
     from inst_paper.services.paper_read import ReadResult
     paper = WordPaper(path)
     from paper_reader import equations
-    assembled = assemble(paper.blocks, paper, equations.check if equations.available() else None)
+    assembled = assemble(paper.blocks, paper, equations.check if equations.available() else None, with_solutions)
     on_progress(paper.pages)
     questions = [{"data": q["data"], "flags": q["flags"]} for q in assembled.questions]
     paper_flags = list(assembled.paper_flags)
@@ -177,4 +177,9 @@ def read(path: str, on_progress: Callable[[int], None]):
         for q in questions:
             q["data"]["pages"] = []                              # the made-up page of a Word block means nothing
         paper_flags.append("Page pictures could not be made for this Word file, so the review page shows no pages. The questions were read normally.")
+    if with_solutions:          # a picture cut from a page of this paper would show the solution too: a Word paper's text is exact anyway
+        for q in questions:
+            q["data"]["picture_version"], q["data"]["use_picture"] = None, False
+    if assembled.solutions is not None:
+        paper_flags += answers.apply(questions, images, assembled.solutions)
     return ReadResult(questions=questions, paper_flags=paper_flags, images=images, pages=pictures or {})
