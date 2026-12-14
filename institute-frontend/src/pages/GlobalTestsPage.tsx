@@ -41,7 +41,6 @@ export default function GlobalTestsPage() {
       {notice && <Alert kind="success">{notice}</Alert>}
       {tab === "contributions" ? <ContributionsPanel platform={platform} /> : tab === "schedule" ? <GlobalScheduleList />
         : <GlobalTestsPanel onContribute={!platform && can("paper.publish") ? setContributeTo : undefined} />}
-      {can("examplan.manage") && <p className="muted small">Composite Tests are retired. Earlier composite requests remain available in the <Link to="/composite">composite history</Link>.</p>}
       {contributeTo && <ContributeDialog test={contributeTo} onClose={() => setContributeTo(null)}
         onDone={(c) => { setContributeTo(null); setNotice(`Offered “${c.paper_title}” (${c.subject}) for ${c.test_name}. The platform will review it.`); setParams({ tab: "contributions" }, { replace: true }); }} />}
     </div>
@@ -161,6 +160,17 @@ const fmt = (v: string) => new Date(v).toLocaleString();
 
 /** One Global Test, step by step: its configuration, publication and versions (platform only), the papers providers offered for it
  * and their conflicts, and its schedules. Every action calls the same endpoints as the list; the backend decides who may do what. */
+export function NewGlobalTestPage() {
+  const navigate = useNavigate();
+  return (
+    <>
+      <PageHeader crumbs={[<Link key="g" to="/tests/global">Global Tests</Link>, "New"]} title="New Global Test"
+        subtitle="Name the test, choose its subjects and marking, and save a draft. Its dates are planned on the next page." />
+      <GlobalTestForm test={null} onClose={() => navigate("/tests/global")} onDone={(t) => navigate(`/tests/global/${t.test_id}`)} />
+    </>
+  );
+}
+
 export function GlobalTestDetailPage() {
   const { testId = "" } = useParams();
   const navigate = useNavigate();

@@ -3,7 +3,7 @@ import { useAuth } from "../auth/AuthContext";
 import { useScope } from "../auth/ScopeContext";
 import { AuditTable } from "../components/audit";
 import ScopeBar from "../components/ScopeBar";
-import { Alert, Button, Card, DataTable, EmptyState, Field, Modal, PageHeader, Pagination, SelectField, Spinner, StatusBadge, TextAreaField } from "../components/ui";
+import { Alert, Button, Card, DataTable, EmptyState, Field, Modal, PageHeader, Pagination, SelectField, Spinner, StatusBadge, TextAreaField, Tabs } from "../components/ui";
 import { useAction, useApi } from "../hooks/useApi";
 import { api, type Page } from "../services/api";
 
@@ -171,7 +171,7 @@ function TicketDialog({ id, canManage, onClose }: { id: string; canManage: boole
           <div style={{ marginBottom: "1rem" }}><StatusBadge status={d.data.ticket.status} /></div>
           <div className="stack" style={{ marginBottom: "1.5rem" }}>
             {d.data.messages.map((m, i) => (
-              <div key={i} className="card" style={{ background: "var(--c-surface-hi)", padding: "1rem" }}>
+              <div key={i} className="card" style={{ background: "var(--c-primary-soft)", padding: "1rem" }}>
                 <p style={{ whiteSpace: "pre-wrap", margin: 0 }}>{m.body}</p>
                 <span className="muted small" style={{ display: "block", marginTop: "8px" }}>{when(m.at)}</span>
               </div>
@@ -280,6 +280,13 @@ function InvoiceDialog({ id, routine, refunds, onClose }: { id: string; routine:
   const [pay, setPay] = useState({ amount: "", method: "BANK_TRANSFER", external_reference: "" });
   const [adj, setAdj] = useState({ kind: "REFUND", amount: "", reason: "" });
   const act = useAction();
+  const [picked, setPicked] = useState("");
+  const tabs = [
+    ...(routine && Number(d.data?.balance) > 0 ? [{ id: "pay", label: "Record a payment" }] : []),
+    { id: "history", label: "History" },
+    ...(refunds ? [{ id: "refund", label: "Refund or adjustment" }] : []),
+  ];
+  const tab = tabs.some((t) => t.id === picked) ? picked : tabs[0].id;    // a paid-off invoice loses its payment tab
 
   return (
     <Modal title={d.data?.invoice_number ?? "Invoice"} onClose={onClose}>
@@ -289,13 +296,14 @@ function InvoiceDialog({ id, routine, refunds, onClose }: { id: string; routine:
       
       {d.data && (
         <>
-          <div style={{ display: "flex", gap: "1rem", alignItems: "center", marginBottom: "1.5rem", padding: "1rem", background: "var(--c-surface-hi)", borderRadius: "var(--radius-md)" }}>
-            <StatusBadge status={d.data.status} />
-            <span className="small">Amount {d.data.amount} · paid {d.data.paid} · refunded {d.data.refunded}</span>
-            <div style={{ flex: 1 }} />
-            <strong style={{ fontSize: "1.2rem", color: Number(d.data.balance) > 0 ? "var(--c-danger)" : "var(--c-ok)" }}>Balance: {d.data.balance}</strong>
-          </div>
+          <p><StatusBadge status={d.data.status} /></p>
+          <dl className="figures">
+            {[["Amount", d.data.amount], ["Paid", d.data.paid], ["Refunded", d.data.refunded], ["Balance", d.data.balance]].map(([label, value]) =>
+              <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+          </dl>
+          <Tabs tabs={tabs} active={tab} onChange={setPicked} />
 
+          {tab === "history" && <>
           <h3 style={{ fontSize: "1rem" }}>Payments</h3>
           <DataTable 
             rows={d.data.payments} 
@@ -319,10 +327,10 @@ function InvoiceDialog({ id, routine, refunds, onClose }: { id: string; routine:
               ]} />
             </>
           )}
+          </>}
 
-          {routine && Number(d.data.balance) > 0 && (
-            <div style={{ marginTop: "2rem", paddingTop: "1.5rem", borderTop: "1px solid var(--c-border)" }}>
-              <h3 style={{ fontSize: "1rem", marginBottom: "0.25rem" }}>Record a payment</h3>
+          {tab === "pay" && (
+            <div>
               <p className="muted small" style={{ marginBottom: "1rem" }}>Record only payments you have confirmed against a bank or receipt reference.</p>
               
               <div className="grid cols-2">
@@ -340,10 +348,9 @@ function InvoiceDialog({ id, routine, refunds, onClose }: { id: string; routine:
             </div>
           )}
 
-          {refunds && (
-            <div style={{ marginTop: "2rem", paddingTop: "1.5rem", borderTop: "1px solid var(--c-border)" }}>
-              <h3 style={{ fontSize: "1rem", marginBottom: "0.25rem", color: "var(--c-danger)" }}>Refund or adjustment (Super Admin)</h3>
-              
+          {tab === "refund" && (
+            <div>
+              <p className="muted small">Super Admin only. The reason is permanent.</p>
               <div className="grid cols-2">
                 <SelectField label="Type" value={adj.kind} onChange={(e) => setAdj({ ...adj, kind: e.target.value })}>
                   <option>REFUND</option><option>CREDIT</option><option>WRITE_OFF</option>
@@ -415,7 +422,7 @@ function SettingsCard({ title, path, data, reload, error }: { title: string; pat
       </div>
       {(error || act.error) && <Alert kind="error">{error || act.error}</Alert>}
       
-      <div style={{ padding: "1rem", background: "var(--c-surface-hi)", borderRadius: "var(--radius-md)", marginBottom: "1.5rem" }}>
+      <div style={{ padding: "1rem", background: "var(--c-primary-soft)", borderRadius: "var(--radius-md)", marginBottom: "1.5rem" }}>
         <p className="small muted" style={{ margin: 0 }}>
           <strong>Current Configuration:</strong> {data && Object.keys(data).length ? JSON.stringify(data, null, 2) : "Using system defaults."}
         </p>

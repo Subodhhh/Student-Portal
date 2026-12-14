@@ -35,7 +35,6 @@ type Platform = {
   subjects_offered: number;
   questions: number;
   papers_by_status: Record<string, number>;
-  composite_by_status: Record<string, number>;
   exams_by_status: Record<string, number>;
   recent_exams_30d: number;
   papers_awaiting_approval: number;
@@ -138,7 +137,7 @@ function PlatformDashboard({ d, denied, recent }: { d: Platform & Dash; denied: 
         )}
 
         <nav className="quick-actions" aria-label="Quick actions">
-          {can("provider.create") && <Link className="btn secondary small" to="/providers">Add a provider</Link>}
+          {can("provider.create") && <Link className="btn small" to="/providers">Add a provider</Link>}
           {can("staff.create") && <Link className="btn secondary small" to="/staff">Manage accounts</Link>}
           {can("examplan.manage") && <Link className="btn secondary small" to="/exam-plans/new">Create a test</Link>}
           {can("subject.manage") && <Link className="btn secondary small" to="/subjects">Subject catalogue</Link>}
@@ -153,8 +152,8 @@ function PlatformDashboard({ d, denied, recent }: { d: Platform & Dash; denied: 
           </Alert>
         )}
 
-        <section aria-labelledby="overview-h">
-          <h2 id="overview-h" className="section-title">Platform overview</h2>
+        <section className="stat-group" aria-labelledby="people-h">
+          <h2 id="people-h" className="section-title">Institutes and people</h2>
           <div className="grid stats">
             <StatCard label="Active providers" value={activeProviders} to="/providers" hint={inactiveProviders ? `${inactiveProviders} inactive` : "None inactive"} />
             <StatCard label="Active branches" value={d.branches_by_status.ACTIVE ?? 0} to="/providers" hint={`${sum(d.branches_by_status)} in total`} />
@@ -162,17 +161,38 @@ function PlatformDashboard({ d, denied, recent }: { d: Platform & Dash; denied: 
             <StatCard label="Enrolled students" value={can("enrollment.manage") ? <StudentCount count={d.students} url="/api/v1/students?status=ACTIVE" title="Enrolled students"
               context="Every student with at least one active enrollment." /> : d.students} hint={<><Link to="/students">Open the directory</Link> · {d.active_enrollments} active enrollments</>} />
             <StatCard label="Active staff" value={d.staff} to="/staff" />
+          </div>
+        </section>
+
+        <section className="stat-group content-group" aria-labelledby="content-h">
+          <h2 id="content-h" className="section-title">Question bank and tests</h2>
+          <div className="grid stats">
             <StatCard label="Platform subjects" value={d.subjects} to="/subjects" hint={`${d.subjects_offered} offered by providers`} />
             <StatCard label="Bank questions" value={d.questions} to="/papers" hint={`${published} published papers`} />
-            <StatCard label="Upcoming exams" value={n(d.upcoming_exams)} to="/exams" hint={`${d.recent_exams_30d} completed in 30 days`} />
             <StatCard label="Global Tests" value={n(d.global_tests_published)} to="/tests/global" hint="published" />
+            <StatCard label="Upcoming exams" value={n(d.upcoming_exams)} to="/exams" hint={`${d.recent_exams_30d} completed in 30 days`} />
+          </div>
+        </section>
+
+        <section className="stat-group follow-group" aria-labelledby="follow-h">
+          <h2 id="follow-h" className="section-title">Needs follow-up</h2>
+          <div className="grid stats">
             <StatCard label="Open support requests" value={d.open_tickets} to="/support" tone={d.open_tickets ? "warn" : undefined} />
             {d.unpaid_invoices > 0 && <StatCard label="Unpaid invoices" value={d.unpaid_invoices} to="/billing" tone="warn" />}
             <StatCard label="Unread notifications" value={n(d.unread_notifications)} to="/notifications" />
           </div>
         </section>
 
-        <div className="grid cols-2">
+        <div className="grid pairs">
+          <Card>
+            <div className="card-head"><h2>Upcoming exams</h2><Link to="/exams" className="small">Exams</Link></div>
+            <DataTable rows={d.upcoming_exam_list} rowKey={(e) => e.exam_id} empty={<EmptyState title="No upcoming exams" />}
+              columns={[
+                { header: "Exam", render: (e) => e.name },
+                { header: "Provider / branch", render: (e) => [e.provider_name, e.branch_name].filter(Boolean).join(" / ") || "—" },
+                { header: "Starts", render: (e) => when(e.start_at) },
+              ]} />
+          </Card>
           <Card>
             <div className="card-head"><h2>Staff by role</h2><Link to="/staff" className="small">Role Management</Link></div>
             <table className="compact">
@@ -186,26 +206,25 @@ function PlatformDashboard({ d, denied, recent }: { d: Platform & Dash; denied: 
             </table>
             <p className="muted small">People holding an active role; someone with two roles counts in both.</p>
           </Card>
-
-          <Card>
-            <div className="card-head"><h2>Upcoming exams</h2><Link to="/exams" className="small">Exams</Link></div>
-            <DataTable rows={d.upcoming_exam_list} rowKey={(e) => e.exam_id} empty={<EmptyState title="No upcoming exams" />}
-              columns={[
-                { header: "Exam", render: (e) => e.name },
-                { header: "Provider / branch", render: (e) => [e.provider_name, e.branch_name].filter(Boolean).join(" / ") || "—" },
-                { header: "Starts", render: (e) => when(e.start_at) },
-              ]} />
-          </Card>
         </div>
 
-        <div className="grid cols-2">
+        <div className="grid pairs">
           <Card>
             <div className="card-head"><h2>Question bank & papers</h2><Link to="/papers" className="small">Open</Link></div>
             <StatusCounts counts={d.papers_by_status} empty="No papers yet" />
           </Card>
           <Card>
-            <div className="card-head"><h2>Composite tests</h2><Link to="/composite" className="small">Open</Link></div>
-            <StatusCounts counts={d.composite_by_status} empty="No composite test requests yet" />
+            <div className="card-head"><h2>Security, last 24 hours</h2>{can("audit.read") && <Link to="/audit" className="small">Audit Log</Link>}</div>
+            <p>Denied requests <strong>{d.security.denied_events_24h}</strong> · Failed sign-ins <strong>{d.security.failed_logins_24h}</strong></p>
+            {denied.data && (
+              <DataTable rows={denied.data.items} rowKey={(a) => a.audit_id} empty={<EmptyState title="No denied requests recorded" />}
+                columns={[
+                  { header: "When", render: (a) => when(a.at) },
+                  { header: "Action", render: (a) => a.action },
+                  { header: "Target", render: (a) => a.target_type ?? "—" },
+                  { header: "Outcome", render: (a) => <StatusBadge status={a.outcome} /> },
+                ]} />
+            )}
           </Card>
         </div>
 
@@ -223,19 +242,6 @@ function PlatformDashboard({ d, denied, recent }: { d: Platform & Dash; denied: 
         )}
         {recent.error && <Alert kind="error">Recent activity is unavailable: {recent.error} <Button small variant="secondary" onClick={recent.reload}>Retry</Button></Alert>}
 
-        <Card>
-          <div className="card-head"><h2>Security, last 24 hours</h2>{can("audit.read") && <Link to="/audit" className="small">Audit Log</Link>}</div>
-          <p>Denied requests <strong>{d.security.denied_events_24h}</strong> · Failed sign-ins <strong>{d.security.failed_logins_24h}</strong></p>
-          {denied.data && (
-            <DataTable rows={denied.data.items} rowKey={(a) => a.audit_id} empty={<EmptyState title="No denied requests recorded" />}
-              columns={[
-                { header: "When", render: (a) => when(a.at) },
-                { header: "Action", render: (a) => a.action },
-                { header: "Target", render: (a) => a.target_type ?? "—" },
-                { header: "Outcome", render: (a) => <StatusBadge status={a.outcome} /> },
-              ]} />
-          )}
-        </Card>
       </div>
     </>
   );

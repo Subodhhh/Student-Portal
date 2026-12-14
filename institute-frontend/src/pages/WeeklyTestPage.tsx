@@ -53,7 +53,7 @@ export default function WeeklyTestPage() {
   return (
     <div className="stack">
       <PageHeader subtitle="Plan a month of tests at once. Each date becomes its own scheduled test; its exam is generated shortly before it opens."
-        actions={can("test.create") && <Link className="btn" to="/tests/weekly/new">New Weekly Test</Link>} />
+        actions={can("test.create") && <Link className="btn" to="/tests/weekly/new">Create New Weekly Test</Link>} />
       {list.error && <Alert kind="error">{list.error} <Button small variant="secondary" onClick={list.reload}>Retry</Button></Alert>}
       {list.loading && !list.data ? <Spinner /> : (
         <>
@@ -157,12 +157,12 @@ function SeriesForm({ providerId }: { providerId: string }) {
       {act.error && <Alert kind="error">{act.error}</Alert>}
       {errors.length > 0 && <Alert kind="error"><ul className="plain">{errors.map((e, i) => <li key={i}>{e.message}</li>)}</ul></Alert>}
       <Card>
-        <h2>1. Who takes these tests?</h2>
+        <h2 className="step-title"><span className="step-no" aria-hidden>1</span>Who takes these tests?</h2>
         <p className="muted small">Resolved again for every test when its exam is generated, so students who join or leave the batches later are included or dropped.</p>
         <AudienceFields providerId={providerId} scope={scopeData} value={aud} onChange={setAud} />
       </Card>
       <Card>
-        <h2>2. Name, subjects and papers</h2>
+        <h2 className="step-title"><span className="step-no" aria-hidden>2</span>Name, subjects and papers</h2>
         <Field label="Name" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} hint="Each test is named after it, with its date." />
         <TextAreaField label="Instructions for students (optional)" value={description} maxLength={4000} onChange={(e) => setDescription(e.target.value)} />
         {aud.branchIds.length === 0 ? <p className="muted small">Choose the branches first.</p> : allowed.length === 0 ? <EmptyState title="No subject is available in all selected branches" /> : (
@@ -178,7 +178,7 @@ function SeriesForm({ providerId }: { providerId: string }) {
           each week to give students a new paper. A subject without a published version is left out of that test and the responsible staff are notified.</p>}
       </Card>
       <Card>
-        <h2>3. Schedule</h2>
+        <h2 className="step-title"><span className="step-no" aria-hidden>3</span>Schedule</h2>
         <div className="grid cols-3">
           <Field label="Month" type="month" value={cfg.month} onChange={(e) => setCfg({ ...cfg, month: e.target.value })} />
           <Field label="Opens at (local time)" type="time" value={cfg.start} onChange={(e) => setCfg({ ...cfg, start: e.target.value })} />
@@ -198,7 +198,7 @@ function SeriesForm({ providerId }: { providerId: string }) {
         </div>
       </Card>
       <Card>
-        <h2>4. Marking</h2>
+        <h2 className="step-title"><span className="step-no" aria-hidden>4</span>Marking</h2>
         <div className="grid cols-2">
           <SelectField label="Marking" value={cfg.marking} onChange={(e) => setCfg({ ...cfg, marking: e.target.value as "UNIFORM" | "PER_QUESTION" | "RULES" })}>
             <option value="UNIFORM">Same marks for every question</option><option value="PER_QUESTION">Marks from the question paper</option>
@@ -219,7 +219,7 @@ function SeriesForm({ providerId }: { providerId: string }) {
           subjects={subjectIds.map((sid) => ({ subject_id: sid, name: allowed.find((x) => x.subject_id === sid)?.name ?? "Subject" }))} />}
       </Card>
       <Card>
-        <div className="card-head"><h2>5. Preview and create</h2>
+        <div className="card-head"><h2 className="step-title"><span className="step-no" aria-hidden>5</span>Preview and create</h2>
           <Button variant="secondary" busy={act.busy} disabled={!!incomplete} onClick={() => void runPreview()}>Preview dates</Button></div>
         {incomplete && <p className="muted small">{incomplete}</p>}
         {fresh && <SeriesPreview p={fresh} />}

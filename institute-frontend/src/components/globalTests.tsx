@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { ClassTargetSelect } from "./classLevels";
 import { Link } from "react-router-dom";
+import type { ReactNode } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { isGlobalRole } from "../auth/roles";
 import { useAction, useApi, useReference } from "../hooks/useApi";
 import { api, type Page } from "../services/api";
 import { subjectsOf } from "../services/globalSchedule";
-import { Alert, Button, ConfirmDialog, DataTable, EmptyState, Field, Modal, Pagination, SelectField, Spinner, StatusBadge, TextAreaField } from "./ui";
+import { Alert, Button, Card, ConfirmDialog, DataTable, EmptyState, Field, Modal, Pagination, SelectField, Spinner, StatusBadge, TextAreaField } from "./ui";
 import { MarkingRulesEditor } from "./markingRules";
 import { emptyRules, rulesPayload, rulesProblem, type MarkingRule } from "./markingRulesModel";
 
@@ -30,7 +31,7 @@ export function GlobalTestsPanel({ onContribute }: { onContribute?: (t: GlobalTe
   const platform = isGlobalRole(me?.primary_role) && can("examplan.manage");
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState("");
-  const [editing, setEditing] = useState<GlobalTest | "new" | null>(null);
+  const [editing, setEditing] = useState<GlobalTest | null>(null);
   const [confirm, setConfirm] = useState<{ kind: "publish" | "withdraw"; test: GlobalTest } | null>(null);
   const [reason, setReason] = useState("");
   const [notice, setNotice] = useState("");
@@ -49,7 +50,7 @@ export function GlobalTestsPanel({ onContribute }: { onContribute?: (t: GlobalTe
             <option value="">All</option><option value="DRAFT">Draft</option><option value="PUBLISHED">Published</option><option value="WITHDRAWN">Withdrawn</option>
           </SelectField>
         )}
-        {platform && <Button onClick={() => { setNotice(""); setEditing("new"); }}>New Global Test</Button>}
+        {platform && <Link className="btn" to="/tests/global/new">Create New Global Test</Link>}
       </div>
       {notice && <Alert kind="success">{notice}</Alert>}
       {act.error && !confirm && <Alert kind="error">{act.error}</Alert>}
@@ -86,9 +87,9 @@ export function GlobalTestsPanel({ onContribute }: { onContribute?: (t: GlobalTe
           <Pagination page={page} pageSize={20} total={list.data?.total ?? 0} onChange={setPage} />
         </>
       )}
-      {editing && (editing !== "new" && editing.kind === "SECTIONS"
+      {editing && (editing.kind === "SECTIONS"
         ? <SectionsTestForm test={editing} onClose={() => setEditing(null)} onDone={(t) => { setEditing(null); done(`Saved the draft “${t.name}”.`); }} />
-        : <GlobalTestForm test={editing === "new" ? null : editing} onClose={() => setEditing(null)}
+        : <GlobalTestForm test={editing} onClose={() => setEditing(null)}
           onDone={(t) => { setEditing(null); done(`Saved the draft “${t.name}”. Open it to plan and publish its dates.`); }} />)}
       {confirm && (
         <ConfirmDialog title={`${confirm.kind === "publish" ? "Publish" : "Withdraw"} “${confirm.test.name}”`} danger={confirm.kind === "withdraw"}
@@ -127,9 +128,13 @@ export function GlobalTestForm({ test, onClose, onDone }: { test: GlobalTest | n
       : uniform && !(Number(f.correct) >= 1 && Number(f.wrong) >= 0) ? "Enter the marks for correct and wrong answers."
         : f.marking === "RULES" && rulesProblem(f.rules, picked) ? rulesProblem(f.rules, picked)
         : !(lead >= 0 && lead <= 10080) ? "The paper deadline must be 0 to 168 hours before the test." : null;
-  return (
-    <Modal title={test ? `Edit draft: ${test.name}` : "New Global Test"} onClose={onClose}>
+  const step = (n: number, title: string, children: ReactNode) => (test ? children : (
+    <Card><h2 className="step-title"><span className="step-no" aria-hidden>{n}</span>{title}</h2>{children}</Card>
+  ));
+  const form = (
+    <>
       {error && <Alert kind="error">{error}</Alert>}
+      {step(1, "Name and details", <>
       <Field label="Name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
       <TextAreaField label="Description (optional)" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />
       <div className="grid cols-3">
@@ -137,13 +142,15 @@ export function GlobalTestForm({ test, onClose, onDone }: { test: GlobalTest | n
         <ClassTargetSelect label="Class" value={f.target_class} onChange={(v) => setF({ ...f, target_class: v })} />
         <Field label="Duration (minutes)" type="number" min={1} max={720} value={f.duration} onChange={(e) => setF({ ...f, duration: e.target.value })} />
       </div>
-      <fieldset className="checklist"><legend>Subjects (each provider submits its own paper per subject)</legend>
+      </>)}
+      {step(2, "Subjects", <fieldset className="checklist"><legend>Subjects (each provider submits its own paper per subject)</legend>
         {subjects.loading && !subjects.data ? <Spinner /> : active.length === 0 ? <EmptyState title="No subjects" hint="Create subjects first." /> : (
           <div className="check-grid">{active.map((s) => (
             <label key={s.subject_id}><input type="checkbox" checked={picked.includes(s.subject_id)} onChange={() => toggle(s.subject_id)} /> {s.name}</label>
           ))}</div>
         )}
-      </fieldset>
+      </fieldset>)}
+      {step(3, "Marking", <>
       <div className="grid cols-3">
         <SelectField label="Marking" value={f.marking} onChange={(e) => setF({ ...f, marking: e.target.value })}>
           <option value="UNIFORM">Same marks for every question</option><option value="PER_QUESTION">Marks from each paper</option>
@@ -154,6 +161,8 @@ export function GlobalTestForm({ test, onClose, onDone }: { test: GlobalTest | n
       </div>
       {f.marking === "RULES" && <MarkingRulesEditor rows={f.rules} onChange={(rules) => setF({ ...f, rules })}
         subjects={active.filter((s) => picked.includes(s.subject_id)).map((s) => ({ subject_id: s.subject_id, name: s.name }))} />}
+      </>)}
+      {step(4, "Paper deadline and save", <>
       <Field label="Paper deadline (hours before each test opens)" type="number" min={0} max={168} step="0.5" value={f.leadHours}
         onChange={(e) => setF({ ...f, leadHours: e.target.value })} hint="Providers submit papers until then; the exams are generated at that moment and never change afterwards." />
       <div className="modal-actions">
@@ -167,8 +176,10 @@ export function GlobalTestForm({ test, onClose, onDone }: { test: GlobalTest | n
           onDone(await api<GlobalTest>(test ? `/api/v1/global-tests/${test.test_id}` : "/api/v1/global-tests", { method: test ? "PUT" : "POST", body }));
         })}>Save draft</Button>
       </div>
-    </Modal>
+      </>)}
+    </>
   );
+  return test ? <Modal title={`Edit draft: ${test.name}`} onClose={onClose}>{form}</Modal> : <div className="stack">{form}</div>;
 }
 
 /** Editing an earlier draft built from platform papers (kind SECTIONS). */

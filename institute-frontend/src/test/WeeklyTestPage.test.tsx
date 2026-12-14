@@ -51,7 +51,7 @@ describe("Weekly Test", () => {
     expect(await screen.findByRole("link", { name: "Saturday Physics" })).toBeTruthy();
     expect(screen.getByText("4 of 4")).toBeTruthy();
     expect(screen.getByText("Sat at 10:00 (Asia/Kolkata)")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "New Weekly Test" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Create New Weekly Test" })).toBeTruthy();
   });
 
   it("previews the server's dates and warnings, then creates the series once with an idempotency key", async () => {

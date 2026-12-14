@@ -1,6 +1,6 @@
 import CreateTestPage from "./pages/CreateTestPage";
 import { GlobalOccurrencePage } from "./pages/GlobalSchedulePages";
-import GlobalTestsPage, { GlobalTestDetailPage } from "./pages/GlobalTestsPage";
+import GlobalTestsPage, { GlobalTestDetailPage, NewGlobalTestPage } from "./pages/GlobalTestsPage";
 import ScheduledTestsPage from "./pages/ScheduledTestsPage";
 import WeeklyTestPage, { NewWeeklyTestPage, WeeklyTestDetailPage } from "./pages/WeeklyTestPage";
 import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router-dom";
@@ -15,7 +15,6 @@ import AccountPage from "./pages/AccountPage";
 import BatchesPage from "./pages/BatchesPage";
 import { ForgotPasswordPage, LoginPage, MfaPage, ResetPasswordPage, VerifyEmailPage } from "./pages/AuthPages";
 import DashboardPage from "./pages/DashboardPage";
-import CompositePage from "./pages/CompositePage";
 import { ExamDetailPage, ExamPlansPage, ExamsPage } from "./pages/ExamsPages";
 import { ResultDetailPage, ResultsPage } from "./pages/ResultsPages";
 import { AuditPage, BillingPage, NotificationsPage, SettingsPage, SupportPage } from "./pages/OpsPages";
@@ -82,13 +81,13 @@ export function AppRoutes() {
           <Route path="exam-plans" element={<ExamPlansPage />} />
           <Route path="exam-plans/new" element={<TestWizardPage />} />
         </Route>
-          <Route element={<ProtectedRoute perm="examplan.manage" />}><Route path="composite" element={<CompositePage />} /></Route>
           <Route element={<ProtectedRoute perm="test.create" />}>
-            <Route path="tests/new" element={<CreateTestPage />} />
+            <Route path="tests/daily/new" element={<CreateTestPage />} />
             <Route path="tests/weekly/new" element={<NewWeeklyTestPage />} />
           </Route>
           <Route element={<ProtectedRoute anyPerm={["test.create", "exam.read"]} />}>
             <Route path="tests" element={<ScheduledTestsPage />} />
+            <Route path="tests/daily" element={<ScheduledTestsPage only="DAILY" />} />
             <Route path="tests/weekly" element={<WeeklyTestPage />} />
             <Route path="tests/weekly/:seriesId" element={<WeeklyTestDetailPage />} />
           </Route>
@@ -97,6 +96,7 @@ export function AppRoutes() {
             <Route path="tests/global/:testId" element={<GlobalTestDetailPage />} />
             <Route path="tests/global/occurrences/:occurrenceId" element={<GlobalOccurrencePage />} />
           </Route>
+          <Route element={<ProtectedRoute perm="examplan.manage" />}><Route path="tests/global/new" element={<NewGlobalTestPage />} /></Route>
           <Route element={<ProtectedRoute perm="examplan.manage" />}><Route path="tests/global/:testId/schedule" element={<ScheduleGlobalTestPage />} /></Route>
           {/* Internal diagnostics: not in any menu, still available to the platform owner at this address. */}
           <Route element={<ProtectedRoute perm="settings.platform" />}><Route path="system-health" element={<SystemHealthPage />} /></Route>

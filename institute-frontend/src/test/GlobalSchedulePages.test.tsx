@@ -24,16 +24,18 @@ afterEach(() => vi.unstubAllGlobals());
 describe("Global Tests for the platform", () => {
   it("creates a Global Test from subjects, duration and marking, without any platform paper", async () => {
     const calls = stubApi({ ...common, "/api/v1/auth/me": me("SUPER_ADMIN", ["examplan.manage", "exam.read"]), "/api/v1/global-tests": page([]),
-      "POST /api/v1/global-tests": test_() });
+      "POST /api/v1/global-tests": test_(), "/api/v1/global-tests/gt1": test_(), "/api/v1/global-tests/gt1/occurrences": { items: [] }, "/api/v1/tests": page([]) });
     renderApp("/tests/global");
-    fireEvent.click(await screen.findByRole("button", { name: "New Global Test" }));
-    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(await screen.findByRole("link", { name: "Create New Global Test" }));       // its own page, not a pop-up
+    await screen.findByRole("heading", { level: 2, name: "New Global Test" });
+    const dialog = document.body;
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(within(dialog).queryByText(/approved platform papers/i)).toBeNull();
     fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "National Mock" } });
     fireEvent.click(await within(dialog).findByLabelText("Physics"));
     fireEvent.click(within(dialog).getByLabelText("Chemistry"));
     fireEvent.click(within(dialog).getByRole("button", { name: "Save draft" }));
-    expect(await screen.findByText(/Open it to plan and publish its dates/)).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "2. Schedule" })).toBeTruthy();          // saved: on to the dates
     expect(posts(calls, "/api/v1/global-tests")[0].body).toMatchObject({ name: "National Mock", subject_ids: ["phy", "chem"], marking_mode: "UNIFORM",
       marks_correct: 4, marks_wrong: 1, generate_lead_minutes: 120 });
     expect(posts(calls, "/api/v1/global-tests")[0].body).not.toHaveProperty("sections");
@@ -94,7 +96,7 @@ describe("Global Tests for provider staff", () => {
     expect(await screen.findByText("National Mock")).toBeTruthy();
     expect(screen.getByText("· you can submit")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Submit paper" }).getAttribute("href")).toBe("/tests/global/occurrences/o1");
-    expect(screen.queryByRole("button", { name: "New Global Test" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Create New Global Test" })).toBeNull();
   });
 
   // the teacher's submit set-up: two of her own papers, her batch NEET A in Pune (a batch-level teacher)

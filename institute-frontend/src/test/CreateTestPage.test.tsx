@@ -42,9 +42,9 @@ const post = (calls: Call[], path: string) => calls.filter((c) => c.method === "
 afterEach(() => { vi.unstubAllGlobals(); pvStatus = "VALIDATED"; });
 
 async function throughFiles(shuffle?: "YES" | "NO") {
-  renderApp("/tests/new");
+  renderApp("/tests/daily/new");
   const steps = within(await screen.findByRole("list", { name: "Steps" })).getAllByRole("listitem").map((li) => li.textContent);
-  expect(steps).toEqual(["1. Audience", "2. Test name", "3. Subjects", "4. Details & schedule", "5. Question papers", "6. Import & validate", "7. Review & publish"]);
+  expect(steps).toEqual(["1Audience", "2Test name", "3Subjects", "4Details & schedule", "5Question papers", "6Import & validate", "7Review & publish"]);     // number in a circle
   expect((screen.getByRole("button", { name: "Next" }) as HTMLButtonElement).disabled).toBe(true);    // audience first
   fireEvent.click(screen.getByLabelText("Pune"));
   fireEvent.click(await screen.findByLabelText("NEET A"));
@@ -161,7 +161,7 @@ describe("Create Test wizard", () => {
   it("keeps the user on the audience step when the server refuses a selection", async () => {
     const calls = stubApi(routes({ "POST /api/v1/tests/audience": fail(422, { code: "AUDIENCE_INVALID", message: "Some selections are not allowed.",
       errors: [{ field: "batch_ids", value: "ba", message: "This batch is not in a selected branch available to you." }] }) }));
-    renderApp("/tests/new");
+    renderApp("/tests/daily/new");
     fireEvent.click(await screen.findByLabelText("Pune"));
     fireEvent.click(await screen.findByLabelText("NEET A"));
     next();
@@ -172,7 +172,7 @@ describe("Create Test wizard", () => {
 
   it("invalidates batches and students when a branch is deselected, and adds individual students on top of batches", async () => {
     const calls = stubApi(routes());
-    renderApp("/tests/new");
+    renderApp("/tests/daily/new");
     fireEvent.click(await screen.findByLabelText("Mumbai"));
     fireEvent.click(await screen.findByLabelText("JEE C"));
     fireEvent.click(screen.getByLabelText("Pune"));
@@ -193,7 +193,7 @@ describe("Create Test wizard", () => {
         published_version: { paper_version_id: "pvbank", version_no: 2, question_count: 5, total_marks: "20.00" } }], total: 1 },
       "/api/v1/paper-versions/pvbank": { latest_version: { status: "PUBLISHED", question_count: 5, total_marks: "20.00" } },
     }));
-    renderApp("/tests/new");
+    renderApp("/tests/daily/new");
     fireEvent.click(await screen.findByLabelText("Pune"));
     fireEvent.click(await screen.findByLabelText("NEET A"));
     next();
@@ -225,7 +225,7 @@ describe("Create Test wizard", () => {
           published_version: { paper_version_id: "pvbank", version_no: 2, question_count: 5, total_marks: "20.00" } },
         { paper_id: "pp2", title: "P1 Draft", scope: "PROVIDER", source: "Own", published_version: null }], total: 2 },
     }));
-    renderApp("/tests/new");
+    renderApp("/tests/daily/new");
     fireEvent.click(await screen.findByLabelText("Pune"));
     fireEvent.click(await screen.findByLabelText("NEET A"));
     next();
@@ -245,7 +245,7 @@ describe("Create Test wizard", () => {
 
   it("names publication, not approval, when no paper of the subject is published", async () => {
     stubApi(routes({ "/api/v1/tests/papers": { items: [{ paper_id: "pp2", title: "P1 Draft", scope: "PROVIDER", source: "Own", published_version: null }], total: 1 } }));
-    renderApp("/tests/new");
+    renderApp("/tests/daily/new");
     fireEvent.click(await screen.findByLabelText("Pune"));
     fireEvent.click(await screen.findByLabelText("NEET A"));
     next();

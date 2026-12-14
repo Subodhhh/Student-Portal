@@ -8,7 +8,7 @@ const PLATFORM = {
   role: "SUPER_ADMIN", upcoming_exams: 2, unread_notifications: 3, staff: 9, open_tickets: 1, unpaid_invoices: 0,
   providers_by_status: { ACTIVE: 4, INACTIVE: 1 }, branches_by_status: { ACTIVE: 6, INACTIVE: 1 }, students: 120, active_enrollments: 130,
   staff_by_role: { SUPER_ADMIN: 1, PROVIDER_ADMIN: 4, TEACHER: 5 }, subjects: 7, subjects_offered: 5, questions: 340,
-  papers_by_status: { PUBLISHED: 11, VALIDATED: 2 }, composite_by_status: { OPEN: 1 }, exams_by_status: {}, recent_exams_30d: 6,
+  papers_by_status: { PUBLISHED: 11, VALIDATED: 2 }, exams_by_status: {}, recent_exams_30d: 6,
   upcoming_exam_list: [{ exam_id: "e1", name: "Weekly Physics", status: "SCHEDULED", start_at: "2026-11-01T10:00:00Z", provider_name: "Alpha", branch_name: "Main" }],
   security: { denied_events_24h: 2, failed_logins_24h: 0 },
   operations: { failed_deliveries: 0, pending_deliveries: 0, failed_generation_jobs: 0, failed_student_notifications: 0, unfinished_corrections: 0 },

@@ -1,6 +1,5 @@
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
-import '../styles/ui.css';
 import { useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 
 export function Button({ variant = "primary", small, busy, children, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "danger"; small?: boolean; busy?: boolean }) {
@@ -160,6 +159,7 @@ export function Modal({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  const downOnBackdrop = useRef(false);      // a text selection dragged out of the dialog must not close it
   const closeRef = useRef(onClose);
   useEffect(() => { closeRef.current = onClose; });
 
@@ -186,7 +186,11 @@ export function Modal({
 
   // Portalled to <body>: inside an ancestor with overflow:hidden or a transform (e.g. a hovered .stat tile) a fixed modal is clipped.
   return createPortal(
-    <div className="modal-backdrop">
+    <div
+      className="modal-backdrop"
+      onMouseDown={(e) => { downOnBackdrop.current = e.target === e.currentTarget; }}
+      onClick={(e) => { if (downOnBackdrop.current && e.target === e.currentTarget) onClose(); }}
+    >
       <div
         ref={ref}
         className="modal"
@@ -197,6 +201,7 @@ export function Modal({
       >
         <div className="modal-header">
           <h2 id={titleId}>{title}</h2>
+          <button type="button" className="modal-close" aria-label="Close dialog" onClick={onClose}>×</button>
         </div>
         {children}
       </div>

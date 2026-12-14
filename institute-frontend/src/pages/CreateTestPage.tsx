@@ -23,7 +23,8 @@ export default function CreateTestPage() {
   if (scope.loading) return <Spinner />;
   return (
     <>
-      <PageHeader subtitle="A one-off test: choose who takes it, describe it, give each subject a new question paper and answer key or an approved paper from the bank, validate and publish." />
+      <PageHeader crumbs={[<Link key="d" to="/tests/daily">Daily Test</Link>, "New"]} title="New Daily Test"
+        subtitle="A one-off test: choose who takes it, describe it, give each subject a new question paper and answer key or an approved paper from the bank, validate and publish." />
       <ScopeBar branch={false} />
       {!scope.providerId ? <EmptyState title="No provider available" hint="There is no provider you can create tests for." />
         : <Wizard key={scope.providerId} providerId={scope.providerId} />}
@@ -186,14 +187,14 @@ function Wizard({ providerId }: { providerId: string }) {
   return (
     <div className="stack">
       <ol className="wizard-steps" aria-label="Steps">
-        {STEPS.map((s, i) => <li key={s.id} aria-current={s.id === step ? "step" : undefined} className={i < idx ? "done" : undefined}>{i + 1}. {s.label}</li>)}
+        {STEPS.map((s, i) => <li key={s.id} aria-current={s.id === step ? "step" : undefined} className={i < idx ? "done" : undefined}><span className="wizard-step-no" aria-hidden>{i + 1}</span>{s.label}</li>)}
       </ol>
       {act.error && <Alert kind="error">{act.error}</Alert>}
       <Errors errors={errors} />
 
       {step === "audience" && (
         <Card>
-          <h2>Who takes this test?</h2>
+          <h2 className="step-title"><span className="step-no" aria-hidden>{idx + 1}</span>Who takes this test?</h2>
           <p className="muted small">Choose the branches first, then entire branches, batches and/or individual students. <strong>Individual students are added to the
             batches</strong> (they never narrow them); a student reached several ways is assigned once. The server decides who is eligible.</p>
           <AudienceFields providerId={providerId} scope={scopeData} value={aud} onChange={changeAudience} />
@@ -203,7 +204,7 @@ function Wizard({ providerId }: { providerId: string }) {
 
       {step === "name" && (
         <Card>
-          <h2>Test name</h2>
+          <h2 className="step-title"><span className="step-no" aria-hidden>{idx + 1}</span>Test name</h2>
           <Field label="Test name" value={name} maxLength={255} onChange={(e) => setName(e.target.value)} hint="3–255 characters; extra spaces are removed." />
           <TextAreaField label="Instructions for students (optional)" value={description} maxLength={4000} onChange={(e) => setDescription(e.target.value)} />
         </Card>
@@ -211,7 +212,7 @@ function Wizard({ providerId }: { providerId: string }) {
 
       {step === "subjects" && (
         <Card>
-          <h2>Subjects</h2>
+          <h2 className="step-title"><span className="step-no" aria-hidden>{idx + 1}</span>Subjects</h2>
           <p className="muted small">Subjects available in every selected branch{scopeData.branches.length ? " for you" : ""}. A multi-subject test has one paper per subject and one shared timer.</p>
           {subjectsAllowed.length === 0 ? <EmptyState title="No subject is available in all selected branches" /> : (
             <div className="check-grid">{subjectsAllowed.map((s) => (
@@ -223,7 +224,7 @@ function Wizard({ providerId }: { providerId: string }) {
 
       {step === "details" && (
         <Card>
-          <h2>Details & schedule</h2>
+          <h2 className="step-title"><span className="step-no" aria-hidden>{idx + 1}</span>Details & schedule</h2>
           <div className="grid cols-2">
             <Field label="Duration (minutes)" type="number" min={1} max={720} value={meta.duration} onChange={(e) => setMeta({ ...meta, duration: e.target.value })} />
             <SelectField label="Marking" value={meta.marking} onChange={(e) => setMeta({ ...meta, marking: e.target.value as "UNIFORM" | "PER_QUESTION" | "RULES" })}>
@@ -252,7 +253,7 @@ function Wizard({ providerId }: { providerId: string }) {
 
       {step === "files" && (
         <Card>
-          <h2>Question papers</h2>
+          <h2 className="step-title"><span className="step-no" aria-hidden>{idx + 1}</span>Question papers</h2>
           <p className="muted small">For each subject either upload a new question paper with its answer key (both required), or choose an approved, published paper
             from the question bank. Question paper: CSV or one-sheet .xlsx (columns question, option_a–option_d, marks, negative_marks; optional question_id,
             explanation, topic), Word (.docx) or a text PDF; max 2 MB. Answer key: .csv/.txt, either <code>question_id,correct_option,explanation</code> (matched to
@@ -281,7 +282,7 @@ function Wizard({ providerId }: { providerId: string }) {
 
       {step === "validate" && (
         <Card>
-          <div className="card-head"><h2>Import & validate</h2>
+          <div className="card-head"><h2 className="step-title"><span className="step-no" aria-hidden>{idx + 1}</span>Import & validate</h2>
             <Button busy={act.busy} onClick={() => void importAll()}>Import & Validate</Button></div>
           <p className="muted small">Every question, option, answer and mark is checked. One problem rejects that subject's files completely (nothing is imported); more than five
             failed questions is reported as a rejection of the whole upload. Fix the files under “Question papers” and validate again. Approved papers chosen
@@ -295,7 +296,7 @@ function Wizard({ providerId }: { providerId: string }) {
 
       {step === "review" && (
         <Card>
-          <h2>Review & publish</h2>
+          <h2 className="step-title"><span className="step-no" aria-hidden>{idx + 1}</span>Review & publish</h2>
           <dl className="summary-grid">
             <dt>Test name</dt><dd>{name.trim()}</dd>
             <dt>Provider</dt><dd>{scopeData.provider_name}</dd>

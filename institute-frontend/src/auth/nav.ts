@@ -17,11 +17,11 @@ const item = (to: string, rest: Omit<NavItem, "label" | "to"> = {}, role?: Role)
   ...rest,
 });
 
-// Test: the three test types and the scheduled tests (Composite Tests are retired; their history stays at /composite).
+// Test: the three test types and the scheduled tests.
 // Daily and Weekly Tests: admins with test.create. Global Tests: the platform manages them, provider staff who can publish papers
 // contribute to them, provider admins schedule them. Scheduled Tests: also teachers (exam.read, the subjects they teach).
 const TEST_SECTION: NavItem[] = [
-  item("/tests/new", { perm: "test.create", section: "Test" }),
+  item("/tests/daily", { perm: "test.create", section: "Test" }),
   item("/tests/weekly", { perm: "test.create", section: "Test" }),
   item("/tests/global", { anyPerm: ["examplan.manage", "paper.publish", "paper.upload"], section: "Test" }),
   item("/tests", { anyPerm: ["test.create", "exam.read"], section: "Test" }),

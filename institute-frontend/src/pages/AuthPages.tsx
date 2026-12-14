@@ -49,14 +49,21 @@ const ICONS = {
 
 function AuthLayout({ title, icon = ICONS.shield, children }: { title: string; icon?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="auth-wrap">
-      <Card className="auth-card">
-        <h1 className="auth-title">
-          <span className="auth-badge">{icon}</span>
-          {title}
-        </h1>
-        {children}
-      </Card>
+    <div className="auth-split">
+      <aside className="auth-brand">
+        <p><strong>Institute Portal</strong></p>
+        <p className="auth-brand-headline">Question banks, tests and results in one place</p>
+        <p>For institute and platform staff.</p>
+      </aside>
+      <div className="auth-wrap">
+        <Card className="auth-card">
+          <h1 className="auth-title">
+            <span className="auth-badge">{icon}</span>
+            {title}
+          </h1>
+          {children}
+        </Card>
+      </div>
     </div>
   );
 }

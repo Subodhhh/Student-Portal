@@ -18,23 +18,24 @@ const STATE_TEXT: Record<string, string> = {
   NO_EXAM: "Generated; no eligible students",
 };
 
-export default function ScheduledTestsPage() {
+export default function ScheduledTestsPage({ only }: { only?: "DAILY" } = {}) {   // only: the Daily Test list in the sidebar
   const { can } = useAuth();
   const [page, setPage] = useState(1);
-  const [type, setType] = useState("");
+  const [type, setType] = useState<string>(only ?? "");
   const list = useApi<Page<ScheduledTest>>(`/api/v1/tests?page=${page}&page_size=25${type ? `&test_type=${type}` : ""}`);
   const act = useAction();
   const [job, setJob] = useState<{ status: string; exam_id: string | null; error: string | null } | null>(null);
   const fmt = (v: string) => new Date(v).toLocaleString();
   return (
     <div className="stack">
-      <PageHeader subtitle="Daily, Weekly and Global tests you may see, with their state, schedule and audience."
-        actions={can("test.create") && <div className="row"><Link className="btn" to="/tests/new">Daily Test</Link><Link className="btn secondary" to="/tests/weekly/new">Weekly Test</Link></div>} />
-      <div className="toolbar">
+      <PageHeader subtitle={only ? "Every Daily Test you may see, with its state, schedule and audience." : "Daily, Weekly and Global tests you may see, with their state, schedule and audience."}
+        actions={can("test.create") && (only ? <Link className="btn" to="/tests/daily/new">Create New Daily Test</Link>
+          : <div className="row"><Link className="btn" to="/tests/daily/new">Daily Test</Link><Link className="btn secondary" to="/tests/weekly/new">Weekly Test</Link></div>)} />
+      {!only && <div className="toolbar">
         <SelectField label="Type" value={type} onChange={(e) => { setType(e.target.value); setPage(1); }}>
           <option value="">All types</option><option value="DAILY">Daily</option><option value="WEEKLY">Weekly</option><option value="GLOBAL">Global</option>
         </SelectField>
-      </div>
+      </div>}
       {list.error && <Alert kind="error">{list.error}</Alert>}
       {act.error && <Alert kind="error">{act.error}</Alert>}
       {job && <Alert kind={job.status === "FAILED" ? "error" : job.status === "PARTIAL" ? "warn" : "success"}>
@@ -43,7 +44,7 @@ export default function ScheduledTestsPage() {
       {list.loading && !list.data ? <Spinner /> : (
         <>
           <DataTable rows={list.data?.items ?? []} rowKey={(t) => t.plan_id ?? `occ-${t.occurrence_id}`}
-            empty={<EmptyState title="No scheduled tests yet" hint={can("test.create") ? "Create a Daily or Weekly Test to see it here." : undefined} />}
+            empty={<EmptyState title={only ? "No Daily Tests yet" : "No scheduled tests yet"} hint={can("test.create") ? (only ? "Create one to see it here." : "Create a Daily or Weekly Test to see it here.") : undefined} />}
             columns={[
               { header: "Test", render: (t) => <>{t.exam_id ? <Link to={`/exams/${t.exam_id}`}>{t.name}</Link>
                 : t.occurrence_id ? <Link to={`/tests/global/occurrences/${t.occurrence_id}`} state={{ generated: t.state === "NO_EXAM" }}>{t.name}</Link> : t.name}

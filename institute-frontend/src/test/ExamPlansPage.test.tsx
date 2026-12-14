@@ -47,7 +47,8 @@ describe("Exam plans, folded into Scheduled Tests", () => {
     renderApp("/tests/global?tab=tests");
     expect(await screen.findByText("Daily Physics #7")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Schedule" }).getAttribute("href")).toBe("/tests/global/gt1/schedule");
-    expect(screen.queryByRole("button", { name: /New Global Test|Publish|Withdraw/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Publish|Withdraw/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Create New Global Test" })).toBeNull();
   });
 
   it("lets the platform publish and withdraw a test, with a reason and an explanation of the impact", async () => {

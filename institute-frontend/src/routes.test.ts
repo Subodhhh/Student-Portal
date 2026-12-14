@@ -15,7 +15,6 @@ describe("route titles", () => {
     ["/papers", "Question Bank & Papers"],
     ["/papers/v1", "Question Bank & Papers"],
     ["/exam-plans", "Scheduled Tests"],
-    ["/composite", "Composite Tests"],
     ["/exams", "Exams"],
     ["/exams/e1", "Exams"],
     ["/results", "Results"],
