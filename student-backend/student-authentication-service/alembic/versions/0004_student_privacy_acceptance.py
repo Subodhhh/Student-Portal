@@ -5,8 +5,13 @@ A student accepts the notice when choosing a password from a setup link. Existin
 Revision ID: 0004_student_privacy_acceptance
 Revises: 0003_students_date_of_birth
 """
+import os
+
 import sqlalchemy as sa
 from alembic import op
+
+SCHEMA = os.environ.get("DB_SCHEMA", "public")  # the schema this chain lives in; unset keeps today's "public"
+assert SCHEMA.isidentifier(), "DB_SCHEMA must be a plain identifier"
 
 revision = "0004_student_privacy_acceptance"
 down_revision = "0003_students_date_of_birth"
@@ -17,7 +22,7 @@ depends_on = None
 def _public_search_path() -> None:
     # Transaction-local: a pooled connection may carry an empty session search_path (see alembic/env.py and 0002).
     if op.get_bind().dialect.name == "postgresql":
-        op.execute("SET LOCAL search_path TO public")
+        op.execute(f"SET LOCAL search_path TO {SCHEMA}, public")
 
 
 def upgrade() -> None:

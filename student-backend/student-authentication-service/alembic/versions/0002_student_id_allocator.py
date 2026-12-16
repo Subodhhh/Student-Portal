@@ -12,10 +12,14 @@ on a real database the highest-issued value would be lost.
 Revision ID: 0002_student_id_allocator
 Revises: 562cc1f6c4b7
 """
+import os
 import re
 
 import sqlalchemy as sa
 from alembic import op
+
+SCHEMA = os.environ.get("DB_SCHEMA", "public")  # the schema this chain lives in; unset keeps today's "public"
+assert SCHEMA.isidentifier(), "DB_SCHEMA must be a plain identifier"
 
 revision = "0002_student_id_allocator"
 down_revision = "562cc1f6c4b7"
@@ -29,7 +33,7 @@ _ID = re.compile(r"^STU(\d+)$")
 def _public_search_path() -> None:
     # Transaction-local: a pooled connection may carry an empty session search_path (see alembic/env.py).
     if op.get_bind().dialect.name == "postgresql":
-        op.execute("SET LOCAL search_path TO public")
+        op.execute(f"SET LOCAL search_path TO {SCHEMA}, public")
 
 
 def _highest_present(bind) -> int:

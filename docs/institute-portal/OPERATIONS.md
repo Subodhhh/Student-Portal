@@ -91,6 +91,9 @@ Database roles (to be created by whoever owns the database): a *runtime* role wi
 no `UPDATE/DELETE` on append-only history tables, `SELECT/INSERT/UPDATE` on the mapped enrollment tables it writes, and read-only on
 `students`; a separate *migration* role for DDL. No superuser for the application.
 
+In production both portals share ONE database with a `student` and an `institute` schema; the roles, schemas, grants and the migration commands
+(`DB_SCHEMA=institute`, `MIGRATION_DATABASE_URL` = the `institute_mig` role) are in `deploy/db/README.md`, created by `deploy/db/bootstrap_two_schemas.sql`.
+
 ## Background work
 
 **Bulk question import worker** (`institute-bulk-import-worker`, image `institute-paper-service`, `python -m inst_paper.bulk_import_worker loop`):
@@ -126,6 +129,7 @@ All steps are idempotent, so overlapping or repeated runs are safe. Watch the da
   at once; then reset the password through the verified-email flow and review `audit-logs?actor=<staff_id>`.
 * **Failed deployment**: roll the containers back to the previous image; migrations are additive, so older code keeps working against newer schema.
 * Backups: use the managed database's encrypted automatic backups plus a pre-migration snapshot, and **test a restore periodically**; recovery
+  With the shared database a whole-database restore rolls back both portals; one portal can be saved and restored alone with `pg_dump -n <schema>` (`deploy/db/README.md`).
   objectives are not defined yet (depends on the hosting plan).
 
 ## Security notes and known limits

@@ -77,3 +77,11 @@ Status: [ ] todo · [~] in progress · [x] done (verified) · [!] blocked
   recreated only institute-paper-service, institute-gateway and institute-portal-frontend (rollback tags `:pre-recognition-removal-20261116`);
   no migration, no Neon change. Verified: Institute suite 2,076 passed; disposable E2E XLSX pictures 28/28, ZIP pictures 27/27, pipeline 28/28;
   Global Test browser journey 20 + 12 + 53 checks.
+* 2026-12-16: decision: production uses ONE PostgreSQL database with two schemas (`student`, `institute`) and four roles; development stays on the two Neon
+  branches for now. Done and verified on disposable local PostgreSQL 16 only (no Neon, no RDS yet): 19 migration files take `DB_SCHEMA` (unset = `public`,
+  unchanged); `deploy/db/bootstrap_two_schemas.sql` + `README.md`; all 13 chains from empty (31 + 97 tables); role isolation; Institute-to-Student sync
+  over HTTP across the schemas; per-schema dump/restore. Open: repeat on a staging RDS behind its pooler, connection-pool sizing, load test, restore
+  drill with recovery targets, Student services' own tests on this layout, compose/load-test-guard changes if wanted.
+* 2026-12-16: dev stack switched from the two Neon branches to the local container `portal-db` (PostgreSQL 18, schemas student + institute, roles *_app). Data copied
+  first (Student 2,667 rows / Institute 13,855 rows, all counts equal to Neon, re-checked identical just before the switch). Env backups: deploy/*/*.neon-backup.env
+  (git-ignored). 17 services and the paper-reader worker recreated, all healthy, connections on portal-db only. Neon is no longer written; it holds the pre-switch copy.

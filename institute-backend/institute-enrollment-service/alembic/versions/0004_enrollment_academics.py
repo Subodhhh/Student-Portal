@@ -6,8 +6,13 @@ profile (reported as incomplete in the portal; Class-specific exams do not reach
 Revision ID: 0004_enrollment_academics
 Revises: 0003_enrollment_batch_subjects
 """
+import os
+
 import sqlalchemy as sa
 from alembic import op
+
+SCHEMA = os.environ.get("DB_SCHEMA", "public")  # the schema this chain lives in; unset keeps today's "public"
+assert SCHEMA.isidentifier(), "DB_SCHEMA must be a plain identifier"
 
 revision = "0004_enrollment_academics"
 down_revision = "0003_enrollment_batch_subjects"
@@ -22,7 +27,7 @@ YEAR = ("length(academic_year) = 9 AND substr(academic_year, 5, 1) = '-' "
 def _public_search_path() -> None:
     # Transaction-local: a pooled connection may carry an empty session search_path (see alembic/env.py).
     if op.get_bind().dialect.name == "postgresql":
-        op.execute("SET LOCAL search_path TO public")
+        op.execute(f"SET LOCAL search_path TO {SCHEMA}, public")
 
 
 def upgrade() -> None:

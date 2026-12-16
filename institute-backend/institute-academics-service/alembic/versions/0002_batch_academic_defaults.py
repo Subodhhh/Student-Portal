@@ -5,8 +5,13 @@ Additive only: creates `batch_academic_defaults`; `batches` (whose DDL belongs t
 Revision ID: 0002_batch_academic_defaults
 Revises: 0001_academics_baseline
 """
+import os
+
 import sqlalchemy as sa
 from alembic import op
+
+SCHEMA = os.environ.get("DB_SCHEMA", "public")  # the schema this chain lives in; unset keeps today's "public"
+assert SCHEMA.isidentifier(), "DB_SCHEMA must be a plain identifier"
 
 revision = "0002_batch_academic_defaults"
 down_revision = "0001_academics_baseline"
@@ -21,7 +26,7 @@ YEAR = ("default_academic_year IS NULL OR (length(default_academic_year) = 9 AND
 def _public_search_path() -> None:
     # Transaction-local: a pooled connection may carry an empty session search_path (see alembic/env.py).
     if op.get_bind().dialect.name == "postgresql":
-        op.execute("SET LOCAL search_path TO public")
+        op.execute(f"SET LOCAL search_path TO {SCHEMA}, public")
 
 
 def upgrade() -> None:

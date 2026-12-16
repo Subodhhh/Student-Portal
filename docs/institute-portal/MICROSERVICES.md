@@ -66,9 +66,11 @@ the service chains reproduce the legacy schema object for object (863 objects), 
   and the exact paper versions. Idempotency-Key, duplicate-open-name rule, per-event notification dedupe, audit on every action.
 * **Service health** page (Super Admin): readiness of all services and the failure queues.
 
-## Institute and Student databases are separate
+## Institute and Student data are separate
 
-The Institute services use their own database (Neon branch `institute_portal_test`); the Student services use theirs (`subodh_dev`).
+Development: the Institute services use their own database (Neon branch `institute_portal_test`); the Student services use theirs (`subodh_dev`).
+Production: ONE PostgreSQL database with a `student` and an `institute` schema, separate roles and no access between them (`deploy/db/README.md`,
+`deploy/db/bootstrap_two_schemas.sql`). The same-named tables in each schema are independent; the reference sync below is unchanged.
 Nothing crosses the boundary except authenticated APIs:
 
 | Direction | Contract | Purpose |

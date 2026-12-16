@@ -5,7 +5,12 @@ Additive only: builds indexes without blocking writes; no table or row changes. 
 Revision ID: 0005_enrollment_list_indexes
 Revises: 0004_enrollment_academics
 """
+import os
+
 from alembic import op
+
+SCHEMA = os.environ.get("DB_SCHEMA", "public")  # the schema this chain lives in; unset keeps today's "public"
+assert SCHEMA.isidentifier(), "DB_SCHEMA must be a plain identifier"
 
 revision = "0005_enrollment_list_indexes"
 down_revision = "0004_enrollment_academics"
@@ -24,12 +29,12 @@ def upgrade() -> None:
     # A pooled connection can have an empty search_path and CONCURRENTLY runs outside the transaction that sets it: names are qualified.
     with op.get_context().autocommit_block():
         for name, target in INDEXES:
-            op.execute(f"CREATE INDEX CONCURRENTLY IF NOT EXISTS {name} ON public.{target}")
-    op.execute("SET LOCAL search_path TO public")    # the block ended the transaction that set it (pooled connections), and the version row follows
+            op.execute(f"CREATE INDEX CONCURRENTLY IF NOT EXISTS {name} ON {SCHEMA}.{target}")
+    op.execute(f"SET LOCAL search_path TO {SCHEMA}, public")    # the block ended the transaction that set it (pooled connections), and the version row follows
 
 
 def downgrade() -> None:
     with op.get_context().autocommit_block():
         for name, _target in INDEXES:
-            op.execute(f"DROP INDEX CONCURRENTLY IF EXISTS public.{name}")
-    op.execute("SET LOCAL search_path TO public")
+            op.execute(f"DROP INDEX CONCURRENTLY IF EXISTS {SCHEMA}.{name}")
+    op.execute(f"SET LOCAL search_path TO {SCHEMA}, public")

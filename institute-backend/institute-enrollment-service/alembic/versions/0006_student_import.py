@@ -5,9 +5,14 @@ Additive only: creates `student_import_jobs` and `student_import_rows`; no exist
 Revision ID: 0006_student_import
 Revises: 0005_enrollment_list_indexes
 """
+import os
+
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects.postgresql import INET, JSONB
+
+SCHEMA = os.environ.get("DB_SCHEMA", "public")  # the schema this chain lives in; unset keeps today's "public"
+assert SCHEMA.isidentifier(), "DB_SCHEMA must be a plain identifier"
 
 revision = "0006_student_import"
 down_revision = "0005_enrollment_list_indexes"
@@ -20,7 +25,7 @@ JSON = JSONB().with_variant(sa.JSON(), "sqlite")
 def _public_search_path() -> None:
     # Transaction-local: a pooled connection may carry an empty session search_path (see alembic/env.py).
     if op.get_bind().dialect.name == "postgresql":
-        op.execute("SET LOCAL search_path TO public")
+        op.execute(f"SET LOCAL search_path TO {SCHEMA}, public")
 
 
 def upgrade() -> None:

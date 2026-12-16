@@ -42,4 +42,7 @@ how later edits made by platform administrators in the Chapters & Topics screen 
 
 * The student database is separate; whether the Student portal needs the subject names is not handled by these loaders.
 * Backups of the production database (automated snapshots / `pg_dump`) protect everything created after go-live; test one restore before go-live.
-* Running the migrations from an empty database on the chosen production server has not been tested yet.
+* Migrations from an empty database were run on a disposable local PostgreSQL 16 in the two-schema layout (`deploy/db/README.md`): all 13 chains,
+  31 Student and 97 Institute tables, a per-schema `pg_dump`/`pg_restore`, and the Institute-to-Student sync over HTTP. Not yet repeated on the
+  chosen production server (e.g. a staging RDS) or behind its connection pooler.
+* In the two-schema layout run the loaders and exports with the Institute runtime role (`institute_app`), so they see the `institute` schema.

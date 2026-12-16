@@ -10,8 +10,13 @@ creates - DATE, nullable, no default - and any other shape stops the upgrade ins
 Revision ID: 0003_students_date_of_birth
 Revises: 0002_student_id_allocator
 """
+import os
+
 import sqlalchemy as sa
 from alembic import op
+
+SCHEMA = os.environ.get("DB_SCHEMA", "public")  # the schema this chain lives in; unset keeps today's "public"
+assert SCHEMA.isidentifier(), "DB_SCHEMA must be a plain identifier"
 
 revision = "0003_students_date_of_birth"
 down_revision = "0002_student_id_allocator"
@@ -22,7 +27,7 @@ depends_on = None
 def _public_search_path() -> None:
     # Transaction-local: a pooled connection may carry an empty session search_path (see alembic/env.py and 0002).
     if op.get_bind().dialect.name == "postgresql":
-        op.execute("SET LOCAL search_path TO public")
+        op.execute(f"SET LOCAL search_path TO {SCHEMA}, public")
 
 
 def upgrade() -> None:

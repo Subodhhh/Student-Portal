@@ -9,6 +9,9 @@ from institute_common.config import settings
 from institute_common.database import Base
 from institute_common.ownership import STUDENT_CHAIN_TABLES, owned_tables
 
+SCHEMA = os.environ.get("DB_SCHEMA", "public")  # the schema this chain lives in; unset keeps today's "public"
+assert SCHEMA.isidentifier(), "DB_SCHEMA must be a plain identifier"
+
 SERVICE = "academics"
 config = context.config
 # Migrations use a separate, more privileged role than the runtime service.
@@ -43,7 +46,7 @@ def _run(connection) -> None:
         if connection.dialect.name == "postgresql":
             # A pooled connection (Neon -pooler) can carry another client's session search_path (pg_dump leaves it empty); transaction-local
             # so it never leaks back into the pool. Must precede alembic's own version-table lookup.
-            connection.exec_driver_sql("SET LOCAL search_path TO public")
+            connection.exec_driver_sql(f"SET LOCAL search_path TO {SCHEMA}, public")
         context.run_migrations()
 
 
