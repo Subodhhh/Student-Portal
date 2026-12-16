@@ -22,15 +22,19 @@ export function PaperReadSolution({ jobId, number, d, read, busy, change, saveNo
   const pages = d.solution_pages?.length ? d.solution_pages : d.pages ?? [];
   const cut = (id: string) => saveNow({ ...d, solution_image: id, use_solution_picture: true });
   return (
-    <div className="pr-section">
-      <h4>Solution (shown to students after the test)</h4>
-      {image && (
-        <div role="radiogroup" aria-label="Students see">
-          Students see:{" "}
-          <label><input type="radio" name={`solution-${number}`} checked={asPicture} onChange={() => change({ use_solution_picture: true })} /> the picture</label>{" "}
-          <label><input type="radio" name={`solution-${number}`} checked={!asPicture} onChange={() => change({ use_solution_picture: false })} /> the text</label>
-        </div>
-      )}
+    <section className="pr-block pr-block-solution" aria-label="Solution">
+      <header className="pr-block-head">
+        <span className="pr-step">3</span><h4>Solution</h4><span className="small muted">shown to students after the test</span>
+        <span className="pr-sp" />
+        {image && (
+          <div role="radiogroup" aria-label="Students see" className="small">
+            Students see:{" "}
+            <label><input type="radio" name={`solution-${number}`} checked={asPicture} onChange={() => change({ use_solution_picture: true })} /> the picture</label>{" "}
+            <label><input type="radio" name={`solution-${number}`} checked={!asPicture} onChange={() => change({ use_solution_picture: false })} /> the text</label>
+          </div>
+        )}
+      </header>
+      <div className="pr-block-body">
       {asPicture && image ? (
         <>
           <Picture jobId={jobId} id={image} label="Solution picture" />
@@ -42,7 +46,7 @@ export function PaperReadSolution({ jobId, number, d, read, busy, change, saveNo
           <div className="small muted"><MathText as="div" text={d.solution ?? ""} /></div>
         </>
       )}
-      {" "}<CropButton jobId={jobId} pages={pages} label="Cut the solution from the page" disabled={busy} onCut={cut} />
+      <div className="pr-actions-row"><CropButton jobId={jobId} pages={pages} label="Cut the solution from the page" disabled={busy} onCut={cut} /></div>
       {read.solution_read === "waiting" && <Alert kind="info">Waiting for the reader. It starts when no paper is being read.</Alert>}
       {read.solution_read === "failed" && <Alert kind="warn">The picture could not be read. Keep the picture, or type the text.</Alert>}
       {read.solution_read === "done" && read.solution_reading && (
@@ -52,6 +56,7 @@ export function PaperReadSolution({ jobId, number, d, read, busy, change, saveNo
           <Button small variant="secondary" onClick={() => change({ solution: read.solution_reading, use_solution_picture: false })}>Use this text</Button>
         </Alert>
       )}
-    </div>
+      </div>
+    </section>
   );
 }

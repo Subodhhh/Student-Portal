@@ -238,6 +238,38 @@ def cut_solutions(pages, found: Found) -> None:
             found.solved[n] = answer
 
 
+def docx_rows(path: str) -> list[list[str]]:
+    """The rows of the first table of a Word file that has a "Q / Answer / Solution" style header, else []. A cell is its paragraphs' text."""
+    import zipfile
+    from defusedxml.ElementTree import parse
+    w = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    with zipfile.ZipFile(path) as package:
+        if package.getinfo("word/document.xml").file_size > 20 * 1024 * 1024:
+            return []
+        with package.open("word/document.xml") as f:
+            body = parse(f).getroot().find(w + "body")
+    for table in body.iter(w + "tbl"):
+        rows = [[" ".join("".join(t.text or "" for t in p.iter(w + "t")) for p in cell.iter(w + "p")).strip() for cell in row.findall(w + "tc")]
+                for row in table.findall(w + "tr")]
+        head = [c.lower().strip().replace(" ", "_") for c in rows[0]] if rows else []
+        if any(c in NUMBER_HEADS for c in head) and any(c in ANSWER_HEADS | SOLUTION_HEADS for c in head):
+            at = next(i for i, c in enumerate(head) if c in ANSWER_HEADS) if any(c in ANSWER_HEADS for c in head) else None
+            for row in rows[1:]:
+                if at is not None and at < len(row):
+                    row[at] = _answer_of(row[at])
+            return rows
+    return []
+
+
+def _answer_of(cell: str) -> str:
+    """"(B) 1.7" -> "B", "(A), (B)" -> "A,B", "4/3 ≈ 1.33" -> "1.33", "140 m" -> "140"; anything else is kept (and then left blank if it fits no question)."""
+    letters = re.match(rf"\s*\(?([A-Ha-h](?:\s*\)?\s*,\s*\(?[A-Ha-h])*)\)?(?![A-Za-z])", cell)
+    if letters:
+        return re.sub(r"[\s)(]", "", letters.group(1))
+    number = re.match(r"\s*(-?\d+(?:\.\d+)?)(?:\s*[^\d\s≈=/]{0,6})?\s*$", cell.split("≈")[-1])
+    return number.group(1) if number else cell
+
+
 # ------------------------------------------------------------------ solutions from blocks (scanned PDF, Word) and inside the paper
 
 def split_solution(blocks: list[Block]) -> tuple[list[Block], list[Block]]:
@@ -313,6 +345,9 @@ def _read_key(path: str, file_format: str, found: Found, read_scan) -> None:
         return
     if file_format == "DOCX":
         from paper_reader.word import WordPaper
+        if docx_rows(path):
+            parse_table(docx_rows(path), found, found.key)
+            return
         text = "\n".join(b.text for b in WordPaper(path).blocks)
     else:
         from paper_reader.pdf_pages import PdfPages
@@ -332,6 +367,10 @@ def _read_solutions(path: str, file_format: str, found: Found, read_scan) -> Non
     from paper_reader.pdf_pages import PdfPages
     if file_format == "DOCX":
         from paper_reader import word, word_preview
+        rows = docx_rows(path)
+        if rows:                                                             # a "Q | Answer | Solution" table
+            parse_table(rows, found, found.solved)
+            return
         from_blocks(word.WordPaper(path).blocks, found)                      # exact text (and equations) from the file itself
         with tempfile.TemporaryDirectory() as workdir:
             copy = word_preview.make_pdf(path, workdir)                      # the pictures come from a PDF copy, when one can be made

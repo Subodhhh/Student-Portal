@@ -135,3 +135,11 @@ def test_a_one_file_paper_keeps_the_solution_out_of_the_question():
     first = result.questions[0]["data"]
     assert "Add them" not in str(first["stem"]) + str(first["options"])
     assert result.solutions.solved == {1: "B"} and result.solutions.texts == {1: "Add them."}
+
+
+def test_a_word_file_that_is_a_q_answer_solution_table(tmp_path):
+    cell = lambda t: f"<w:tc>{para(run(t))}</w:tc>"                                           # noqa: E731
+    row = lambda *c: "<w:tr>" + "".join(map(cell, c)) + "</w:tr>"                              # noqa: E731
+    table = "<w:tbl>" + row("Q", "Answer", "Solution") + row("1", "4/3 ≈ 1.33", "Area.") + row("2", "(B) 1.7", "Sum.") + row("3", "(A), (B)", "x") + "</w:tbl>"
+    found = answers.read_files({"solutions": (docx(tmp_path, [para(run("KEY")), table]), "DOCX")}, read_scan=None)
+    assert (found.solved, found.texts, found.notes) == ({1: "1.33", 2: "B", 3: "A,B"}, {1: "Area.", 2: "Sum.", 3: "x"}, [])

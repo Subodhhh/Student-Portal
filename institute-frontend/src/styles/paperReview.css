@@ -46,3 +46,24 @@
 /* the Add question dialog: the list of finished questions to tick */
 .pr-add-list { list-style: none; padding: 0; margin: var(--space-2) 0; max-height: 320px; overflow-y: auto; }
 .pr-add-list li { padding: var(--space-1) 0; border-bottom: 1px solid var(--c-border); }
+
+/* The editor's three blocks: 1 Question | 2 Options (or Answer) | 3 Solution. Each has its own header band, colour and border, so it is
+   plain where one block ends and the next begins. What belongs to the whole question (move, delete, save, confirm) stays outside them. */
+.pr-block { margin-top: var(--space-4); border: 1px solid var(--c-border); border-radius: var(--radius-sm); overflow: hidden; }
+.pr-block-head { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--c-border); }
+.pr-block-head h4 { margin: 0; font-size: var(--fs-md); }
+.pr-block-body { padding: var(--space-3); }
+.pr-step { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; color: #fff; font-size: 12px; font-weight: 600; }
+.pr-block-question { border-left: 4px solid #2563eb; } .pr-block-question .pr-block-head { background: color-mix(in srgb, #2563eb 9%, transparent); } .pr-block-question .pr-step { background: #2563eb; }
+.pr-block-options { border-left: 4px solid #7c3aed; } .pr-block-options .pr-block-head { background: color-mix(in srgb, #7c3aed 9%, transparent); } .pr-block-options .pr-step { background: #7c3aed; }
+.pr-block-solution { border-left: 4px solid #0f766e; } .pr-block-solution .pr-block-head { background: color-mix(in srgb, #0f766e 9%, transparent); } .pr-block-solution .pr-step { background: #0f766e; }
+.pr-sp { flex: 1; }
+.pr-tools { display: inline-flex; gap: var(--space-1); }
+.pr-segs { display: inline-flex; border: 1px solid var(--c-border); border-radius: var(--radius-sm); overflow: hidden; }
+.pr-seg { border: 0; background: transparent; padding: 4px 12px; cursor: pointer; font: inherit; }
+.pr-seg.on { background: #2563eb; color: #fff; font-weight: 600; }
+.pr-actions-row { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-top: var(--space-2); }
+.pr-grow { flex: 1; min-width: 0; }
+.pr-letter { width: 18px; text-align: center; }
+.pr-option { padding-bottom: var(--space-2); border-bottom: 1px solid var(--c-border); }
+.pr-option:last-child { border-bottom: 0; margin-bottom: 0; padding-bottom: 0; }

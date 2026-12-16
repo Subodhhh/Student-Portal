@@ -183,6 +183,21 @@ describe("Paper reads", () => {
     expect(await screen.findByRole("heading", { name: /^Question 2/ })).toBeTruthy();            // after confirming, the next question opens
   });
 
+  it("removes an option: the ones after it move up, the labels run A, B, C again, and the answer follows its option", async () => {
+    const msq = { ...MCQ, type: "MSQ", answer: ["B", "D"] };
+    stubApi({ ...common, "/api/v1/auth/me": PA, "/api/v1/paper-reads": page([JOB]), "/api/v1/paper-reads/j1": JOB,
+      "/api/v1/paper-reads/j1/questions": page([{ number: 1, data: msq, flags: [], confirmed: false, problem: null }]),
+      "PUT /api/v1/paper-reads/j1/questions/1": { number: 1 } });
+    renderApp("/papers/reads/j1");
+    fireEvent.click(await screen.findByRole("button", { name: "Remove option B" }));
+    expect((screen.getByLabelText("Option A") as HTMLInputElement).value).toBe("3");
+    expect((screen.getByLabelText("Option B") as HTMLInputElement).value).toBe("5");            // C moved up to B
+    expect((screen.getByLabelText("Option C") as HTMLInputElement).value).toBe("6");            // D moved up to C
+    expect(screen.queryByLabelText("Option D")).toBeNull();
+    expect((screen.getByLabelText("Option C is correct") as HTMLInputElement).checked).toBe(true);    // D was correct: now C
+    expect((screen.getByLabelText("Option B is correct") as HTMLInputElement).checked).toBe(false);   // B was removed with its tick
+  });
+
   it("asks staff to tick that they checked a flagged question before it can be confirmed", async () => {
     stubApi({ ...common, "/api/v1/auth/me": PA, "/api/v1/paper-reads": page([JOB]), "/api/v1/paper-reads/j1": JOB, "/api/v1/paper-reads/j1/questions": QUESTIONS });
     renderApp("/papers/reads/j1");
