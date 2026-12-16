@@ -677,7 +677,7 @@ def _store_pictures(db: Session, job: PaperReadJob, rows: list[PaperReadQuestion
         if image.sha256 != picture_id:
             raise api_error(422, "UNKNOWN_PICTURE", "A picture of this paper is damaged. Replace or remove it.")
         images.append(image)
-    return store_images(db, job.provider_id, images, p.staff_id, p.ip, object_store=store)
+    return store_images(db, job.provider_id, images, p.staff_id, p.ip if p.ip != "unknown" else None, object_store=store)
 
 
 def _create_question(db: Session, job: PaperReadJob, c: dict, assets: dict[str, UUID], p: Principal, branch_id: UUID | None) -> UUID:

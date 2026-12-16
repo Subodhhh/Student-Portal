@@ -61,9 +61,9 @@ Student ID counter. Not copied: 8 stale Student tables inside the Institute data
 ### Pointing the dev stack at it (DONE 2026-12-16: the dev stack now runs on this container; the Neon backups are the two `*.neon-backup.env` files)
 
 1. Back up (the names must end in `.env`, which git ignores): `cp -p deploy/student/student.env deploy/student/student.neon-backup.env` and `cp -p deploy/institute/institute.env deploy/institute/institute.neon-backup.env`.
-2. `deploy/student/student.env`: `DATABASE_URL=postgresql+psycopg://student_app:<STUDENT_APP_PW>@portal-db:5432/portal`
-   `deploy/institute/institute.env`: `DATABASE_URL=postgresql+psycopg://institute_app:<INSTITUTE_APP_PW>@portal-db:5432/portal` and
-   `MIGRATION_DATABASE_URL=postgresql+psycopg://institute_mig:<INSTITUTE_MIG_PW>@portal-db:5432/portal` (no `?sslmode=require`; local has no TLS).
+2. `deploy/student/student.env`: `DATABASE_URL=postgresql+psycopg://student_app:<STUDENT_APP_PASSWORD>@portal-db:5432/portal`
+   `deploy/institute/institute.env`: `DATABASE_URL=postgresql+psycopg://institute_app:<INSTITUTE_APP_PASSWORD>@portal-db:5432/portal` and
+   `MIGRATION_DATABASE_URL=postgresql+psycopg://institute_mig:<INSTITUTE_MIG_PASSWORD>@portal-db:5432/portal` (no `?sslmode=require`; local has no TLS).
 3. `docker compose up -d --force-recreate` (all Student and Institute services read these files at start).
 4. Check both portals and the Institute and Student logins. Rollback: copy the two `*.neon-backup.env` files back over `student.env` / `institute.env` and repeat step 3.
 
