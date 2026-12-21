@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import LoginPage from "../pages/student/LoginPage";
 import ForgotPasswordPage from "../components/ForgotPasswordPage";
 import ResetPasswordPage from "../components/ResetPasswordPage";
+import ConfirmEmailPage from "../components/ConfirmEmailPage";
 import PrivacyNoticePage from "../components/PrivacyNoticePage";
 
 import StudentLayout from "../layouts/StudentLayout";
@@ -37,6 +38,7 @@ function AppRoutes() {
           path="/reset-password"
           element={<ResetPasswordPage />}
         />
+        <Route path="/confirm-email" element={<ConfirmEmailPage />} />
         <Route path="/privacy" element={<PrivacyNoticePage />} />
 
         {/* Protected student routes */}

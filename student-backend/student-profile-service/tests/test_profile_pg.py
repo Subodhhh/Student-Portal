@@ -60,18 +60,13 @@ def test_name_changes_do_not_need_the_password(env):
     assert r.status_code == 200 and r.json()["first_name"] == "Renamed"
 
 
-def test_email_change_requires_the_current_password(env):
+def test_the_profile_form_cannot_change_the_email_it_goes_through_the_verification_link(env):
     client, run = env
-    assert client.put("/profile", json=body(run, email=f"new-{run}@example.com")).status_code == 403
-    assert client.put("/profile", json=body(run, email=f"new-{run}@example.com", current_password="wrong")).status_code == 403
-    r = client.put("/profile", json=body(run, email=f"New-{run}@Example.com", current_password="Right-password-1"))
-    assert r.status_code == 200 and r.json()["email"] == f"new-{run}@example.com"   # stored lower-case
-
-
-def test_taking_another_students_email_is_a_clean_conflict(env):
-    client, run = env
-    r = client.put("/profile", json=body(run, email=f"taken-{run}@example.com", current_password="Right-password-1"))
-    assert r.status_code == 409
+    r = client.put("/profile", json=body(run, email=f"new-{run}@example.com"))
+    assert r.status_code == 400 and "Change email" in r.json()["detail"]
+    assert client.get("/profile").json()["email"] == f"me-{run}@example.com"
+    assert client.put("/profile", json=body(run, email=f"ME-{run}@Example.com")).status_code == 200   # unchanged apart from case
+    assert client.put("/profile", json={k: v for k, v in body(run).items() if k != "email"}).status_code == 200
 
 
 def test_the_profile_is_read_with_an_empty_date_of_birth(env):

@@ -21,6 +21,8 @@ class PasswordSetupResetToken(Base):
     # VARCHAR + CHECK constraint in the database (migration 562cc1f6c4b7), not a PostgreSQL enum type.
     token_type: Mapped[str] = mapped_column(String(30), nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    # EMAIL_CHANGE tokens only: the address the student asked to move to; students.email changes when the link is opened.
+    new_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
     used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     created_ip_address: Mapped[str | None] = mapped_column(INET, nullable=True)

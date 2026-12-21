@@ -284,3 +284,34 @@
     width: 100%;
   }
 }
+
+/* Change-email dialog */
+.email-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(15, 23, 42, 0.5);
+}
+
+.email-dialog {
+  width: 100%;
+  max-width: 460px;
+  padding: 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.email-dialog h3 { margin: 0 0 12px; }
+
+.email-dialog-warning {
+  padding: 10px 12px;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  border-radius: 8px;
+}

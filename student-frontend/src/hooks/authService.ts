@@ -82,3 +82,36 @@ export async function logoutStudent() {
 
   return response.json();
 }
+
+
+export async function requestEmailChange(newEmail: string, currentPassword: string): Promise<string> {
+  const response = await fetch(`${AUTH_API_URL}/auth/email-change/request`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    cache: "no-store",
+    body: JSON.stringify({ new_email: newEmail, current_password: currentPassword }),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    const detail = data?.detail;
+    throw new Error(
+      typeof detail === "string" ? detail
+        : Array.isArray(detail) && detail[0]?.msg ? "Enter a valid email address."
+          : "Could not start the email change.",
+    );
+  }
+  return data.message;
+}
+
+export async function confirmEmailChange(token: string) {
+  const response = await fetch(`${AUTH_API_URL}/auth/email-change/confirm`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    cache: "no-store",
+    body: JSON.stringify({ token }),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(data?.detail || "Could not confirm the email change.");
+  return data as { message: string; email: string };
+}

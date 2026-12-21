@@ -44,3 +44,40 @@ def send_password_reset_email(
             """,
         }
     )
+
+
+def _send(recipient_email: str, subject: str, body_html: str, dev_note: str) -> None:
+    if settings.email_backend == "console":
+        log.warning("[DEV EMAIL] %s", dev_note)
+        return
+
+    import resend
+
+    resend.api_key = settings.resend_api_key
+    resend.Emails.send({"from": settings.email_from, "to": [recipient_email], "subject": subject, "html": body_html})
+
+
+def send_email_change_link(recipient_email: str, confirm_url: str) -> None:
+    """To the NEW address: opening the link is what moves the student's account to it."""
+    _send(
+        recipient_email,
+        "Confirm your new email address",
+        f"""<p>Hello,</p>
+            <p>We received a request to use this address for your student account.</p>
+            <p><a href="{confirm_url}">Confirm new email address</a></p>
+            <p>This link expires in 24 hours.</p>
+            <p>If you did not expect this, you can ignore this email: nothing changes until the link is opened.</p>""",
+        f"email change link for {recipient_email}: {confirm_url}",
+    )
+
+
+def send_email_changed_notice(old_email: str, new_email: str) -> None:
+    """To the OLD address, after the change: lets the real owner notice an account takeover."""
+    _send(
+        old_email,
+        "Your email address was changed",
+        f"""<p>Hello,</p>
+            <p>The email address on your student account was changed to {new_email}. From now on you sign in with the new address.</p>
+            <p>If this was not you, reset your password straight away and contact your institute.</p>""",
+        f"email changed notice to {old_email}: now {new_email}",
+    )

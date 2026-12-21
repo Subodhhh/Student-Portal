@@ -19,6 +19,6 @@ class ProfileUpdateRequest(BaseModel):
     last_name: str = Field(min_length=1, max_length=255)
     date_of_birth: date | None = None
     phone: str | None = Field(default=None, max_length=20)
-    email: EmailStr
-    # Required only when the email changes: the email is where password-reset links go, so a session alone must not move it.
-    current_password: str | None = Field(default=None, max_length=256)
+    # Optional and ignored when unchanged. A different email is refused here: it changes only through the verification link
+    # (POST /auth/email-change/request in the authentication service).
+    email: EmailStr | None = None

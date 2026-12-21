@@ -1,6 +1,11 @@
-from datetime import datetime, timezone
+import hashlib
+import logging
+import secrets
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
+from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth import (
@@ -15,6 +20,8 @@ from app.database import SessionLocal
 from app.models.password_reset_token import PasswordSetupResetToken
 from app.models.student import Student
 from app.schemas.auth import (
+    EmailChangeConfirm,
+    EmailChangeRequest,
     ForgotPasswordRequest,
     LoginRequest,
     LoginResponse,
@@ -314,3 +321,98 @@ def reset_password(
     db.commit()
 
     return {"message": "Password reset successful"}
+
+
+EMAIL_CHANGE_DURATION = timedelta(hours=24)
+EMAIL_CHANGE_LIMIT = 5
+EMAIL_CHANGE_WINDOW_SECONDS = 15 * 60
+EMAIL_TAKEN = "This email address is already used by another account."
+
+
+def _session_student(session_id: str | None, db: Session) -> Student:
+    session = get_session(session_id) if session_id else None
+    student = db.query(Student).filter(Student.student_id == session["student_id"]).first() if session else None
+    if not student or student.status != "ACTIVE":
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    return student
+
+
+@router.post("/email-change/request")
+def request_email_change(
+    body: EmailChangeRequest,
+    session_id: str | None = Cookie(default=None),
+    db: Session = Depends(get_db),
+):
+    """Step 1: the signed-in student asks for a new email. Nothing changes yet: a link goes to the NEW address."""
+    from app.services.email import email_enabled, send_email_change_link
+
+    student = _session_student(session_id, db)
+    if not check_rate_limit(f"auth_email_change:{student.student_id}", EMAIL_CHANGE_LIMIT, EMAIL_CHANGE_WINDOW_SECONDS):
+        raise HTTPException(status_code=429, detail="Too many email change requests. Please try again later.")
+    if not verify_password(body.current_password, student.password_hash):
+        raise HTTPException(status_code=403, detail="Enter your current password to change your email address.")
+
+    new_email = str(body.new_email).strip().lower()   # emails are stored lower-case everywhere
+    if new_email == (student.email or "").lower():
+        raise HTTPException(status_code=400, detail="That is already your email address.")
+    if db.query(Student.student_id).filter(func.lower(Student.email) == new_email).first():
+        raise HTTPException(status_code=409, detail=EMAIL_TAKEN)
+    if not email_enabled():
+        raise HTTPException(status_code=503, detail="Email is not available right now. Please try again later.")
+
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    for old in db.query(PasswordSetupResetToken).filter(
+        PasswordSetupResetToken.student_id == student.student_id,
+        PasswordSetupResetToken.token_type == "EMAIL_CHANGE",
+        PasswordSetupResetToken.used_at.is_(None),
+    ):
+        old.used_at = now
+    raw_token = secrets.token_urlsafe(32)
+    db.add(PasswordSetupResetToken(
+        student_id=student.student_id, token_hash=hashlib.sha256(raw_token.encode()).hexdigest(), token_type="EMAIL_CHANGE",
+        new_email=new_email, expires_at=now + EMAIL_CHANGE_DURATION))
+    db.commit()
+    # the confirm page sits next to the reset page on the student portal, so no new setting is needed
+    base = settings.frontend_reset_url.rsplit("/", 1)[0]
+    send_email_change_link(new_email, f"{base}/confirm-email?token={raw_token}")
+    return {"message": f"We sent a confirmation link to {new_email}. Your email changes when you open it."}
+
+
+@router.post("/email-change/confirm")
+def confirm_email_change(body: EmailChangeConfirm, db: Session = Depends(get_db)):
+    """Step 2: the link from the new address. The token is the proof; it is single use and expires."""
+    from app.services.email import email_enabled, send_email_changed_notice
+
+    bad = HTTPException(status_code=400, detail="This confirmation link is invalid or has expired.")
+    token = db.query(PasswordSetupResetToken).filter(
+        PasswordSetupResetToken.token_hash == hashlib.sha256(body.token.encode()).hexdigest(),
+        PasswordSetupResetToken.token_type == "EMAIL_CHANGE",
+        PasswordSetupResetToken.used_at.is_(None),
+    ).first()
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    if not token or token.expires_at <= now or not token.new_email:
+        raise bad
+    student = db.query(Student).filter(Student.student_id == token.student_id).first()
+    if not student or student.status != "ACTIVE":
+        raise bad
+
+    old_email = student.email
+    student.email = token.new_email
+    token.used_at = now
+    for other in db.query(PasswordSetupResetToken).filter(
+        PasswordSetupResetToken.student_id == student.student_id,
+        PasswordSetupResetToken.token_type == "EMAIL_CHANGE",
+        PasswordSetupResetToken.used_at.is_(None),
+    ):
+        other.used_at = now
+    try:
+        db.commit()
+    except IntegrityError:    # someone else took the address between the request and the click
+        db.rollback()
+        raise HTTPException(status_code=409, detail=EMAIL_TAKEN)
+    if email_enabled():
+        try:
+            send_email_changed_notice(old_email, student.email)
+        except Exception:     # the change is done; a failed courtesy notice must not undo it
+            logging.getLogger("student-auth").exception("email-changed notice to the old address failed")
+    return {"message": "Your email address has been changed.", "email": student.email}
