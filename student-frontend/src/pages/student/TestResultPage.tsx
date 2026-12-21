@@ -35,6 +35,38 @@ function OptionShown({ q, letter, testId }: { q: PictureFields & Parameters<type
   return <>{text && <> — <MathText text={text} /></>}{image && testId && <> — <img className="question-image option-image" src={`${TEST_API_URL}/tests/${testId}/images/${image}`} alt={`Option ${letter} picture`} /></>}</>;
 }
 
+/** A question or solution diagram in a fixed-height box (scaled to fit, never cropped); a click opens it full size. */
+function DiagramImage({ src, alt }: { src: string; alt: string }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [open]);
+  return (
+    <>
+      <button type="button" className="diagram-box" onClick={() => setOpen(true)} aria-label={`${alt}: open full size`}>
+        <img src={src} alt={alt} />
+      </button>
+      {open && (
+        <div className="diagram-lightbox" role="dialog" aria-modal="true" aria-label={alt} onClick={() => setOpen(false)}>
+          <img src={src} alt={alt} />
+          <span>Click anywhere or press Esc to close</span>
+        </div>
+      )}
+    </>
+  );
+}
+
+const TYPE_LABEL: Record<string, string> = { MCQ_MULTI: "MSQ", NUMERICAL: "NAT" };
+
+/** "+4 / −1" for a question; an MSQ never loses marks, so a zero deduction reads "no negative". */
+function marksScheme(q: { marks: number; negative_marks: number; question_type?: string }): string {
+  const negative = q.question_type === "MCQ_MULTI" ? 0 : q.negative_marks;
+  return `+${formatNumber(q.marks)} / ${negative > 0 ? `−${formatNumber(negative)}` : "no negative"}`;
+}
+
 /** Rounds to at most 2 decimals so values like 66.6666667 stay readable. */
 function formatNumber(value: number): number {
   return Number.isFinite(value) ? Number(value.toFixed(2)) : 0;
@@ -617,6 +649,12 @@ export default function TestResultPage() {
                   <div className="question-review-header">
                     <span className="question-number">
                       Question {question.question_order}
+                      <span className="question-meta">
+                        {TYPE_LABEL[question.question_type ?? ""] ?? "MCQ"}
+                      </span>
+                      <span className="question-meta" title="Marks for a correct answer / marks lost for a wrong one">
+                        {marksScheme(question)}
+                      </span>
                     </span>
 
                     <span
@@ -638,19 +676,14 @@ export default function TestResultPage() {
                     {question.question_text && <MathText as="p" className="question-text" text={question.question_text} />}
 
                     {question.question_image && result?.test_id && (
-                      <img
+                      <DiagramImage
                         src={`${TEST_API_URL}/tests/${result.test_id}/images/${question.question_image}`}
                         alt={`Question ${question.question_order} picture`}
-                        className="question-image"
                       />
                     )}
 
                     {question.image_reference && (
-                      <img
-                        src={question.image_reference}
-                        alt={`Question ${question.question_order}`}
-                        className="question-image"
-                      />
+                      <DiagramImage src={question.image_reference} alt={`Question ${question.question_order}`} />
                     )}
 
                     {question.question_type === "MCQ_MULTI" || question.question_type === "NUMERICAL"
@@ -696,8 +729,7 @@ export default function TestResultPage() {
                         <strong>Solution</strong>
                         {question.explanation && <MathText as="p" text={question.explanation} />}
                         {question.explanation_image && result?.test_id && (
-                          <img
-                            className="question-image"
+                          <DiagramImage
                             src={`${TEST_API_URL}/tests/${result.test_id}/images/${question.explanation_image}`}
                             alt="Solution"
                           />
