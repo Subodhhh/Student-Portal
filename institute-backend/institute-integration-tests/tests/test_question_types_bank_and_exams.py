@@ -94,6 +94,19 @@ def test_the_paper_builder_blocks_the_same_question_and_flags_a_different_key(cl
                     json={"reason": "Fix the key", "edits": [{"position": 1, "stem": "Changed?"}]})
     assert r.status_code == 422 and r.json()["detail"]["code"] == "TYPED_QUESTION_EDIT", r.text
 
+    # ...but their MARKS can be set in the paper: the next version keeps the type, content and key
+    r = client.post(f"{API}/paper-versions/{pv}/revisions", headers=h,
+                    json={"reason": "Marks assigned", "edits": [{"position": 1, "marks_positive": "4"}, {"position": 3, "marks_positive": "4", "marks_negative": "1"}]})
+    assert r.status_code == 201, r.text
+    qs = client.get(f"{API}/paper-versions/{r.json()['paper_version_id']}", headers=h).json()["questions"]
+    before = client.get(f"{API}/paper-versions/{pv}", headers=h).json()["questions"]
+    msq, nat = qs[0], qs[2]
+    assert (msq["question_type"], nat["question_type"]) == ("MCQ_MULTI", "NUMERICAL")
+    assert (msq["marks_positive"], msq["marks_negative"]) == ("4.00", "0.00") and msq["answer_key"] == {"correct": ["A", "C"]} and msq["content"] == before[0]["content"]
+    assert (nat["marks_positive"], nat["marks_negative"]) == ("4.00", "1.00") and nat["answer_key"] == NAT_KEY and nat["content"] == before[2]["content"]
+    r = client.post(f"{API}/paper-versions/{pv}/revisions", headers=h, json={"reason": "Bad marks", "edits": [{"position": 1, "marks_positive": "4", "marks_negative": "1"}]})
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "MSQ_NEGATIVE", r.text           # an MSQ never loses marks
+
 
 def test_a_published_typed_paper_downloads_its_question_paper_and_answer_key(client, world, tc, login):
     h = login(tc["pa"])

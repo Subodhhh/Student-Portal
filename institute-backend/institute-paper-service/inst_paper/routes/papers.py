@@ -1746,10 +1746,16 @@ def revise_paper(pv_id: UUID, body: RevisionIn, p: Principal = Depends(get_princ
     unknown = sorted(set(edits) - set(current))
     if unknown:
         raise api_error_detail(422, "INVALID_POSITION", f"This paper has no question {unknown[0]}.", positions=unknown)
-    typed = sorted(pos for pos in edits if (current[pos].question_type or qtypes.MCQ) != qtypes.MCQ)
+    # an MSQ / NAT question's text, options and key are corrected in the Question Bank; only its MARKS may be set here
+    typed = sorted(pos for pos in edits if (current[pos].question_type or qtypes.MCQ) != qtypes.MCQ
+                   and set(edits[pos].changes()) - {"marks_positive", "marks_negative"})
     if typed:
         raise api_error_detail(422, "TYPED_QUESTION_EDIT", f"Question {typed[0]} is an MSQ or NAT question: correct it in the Question "
                                "Bank (a new version), then build the paper again.", positions=typed)
+    msq_negative = sorted(pos for pos in edits if current[pos].question_type == "MCQ_MULTI" and edits[pos].marks_negative)
+    if msq_negative:
+        raise api_error_detail(422, "MSQ_NEGATIVE", f"Question {msq_negative[0]} is an MSQ question: it never loses marks, so its "
+                               "negative marks must be 0.", positions=msq_negative)
 
     merged: dict[int, dict] = {}
     typed_of: dict[int, tuple] = {}          # what an MSQ / NAT position adds to the paper's identity (never edited here)
@@ -1837,19 +1843,22 @@ def revise_paper(pv_id: UUID, body: RevisionIn, p: Principal = Depends(get_princ
             source = db.get(Question, old.question_id)
             if owns_for_versioning(p, source, paper):
                 next_no = (db.scalar(select(func.max(QuestionVersion.version_no)).where(QuestionVersion.question_id == old.question_id)) or 0) + 1
-                qv = QuestionVersion(question_id=old.question_id, version_no=next_no, created_by=p.staff_id, **m)
+                qv = QuestionVersion(question_id=old.question_id, version_no=next_no, created_by=p.staff_id, **m, **typed_extra(old))
             else:
                 copy = Question(scope=paper.scope, provider_id=paper.provider_id, branch_id=paper.branch_id, subject_id=paper.subject_id,
-                                owner_staff_id=p.staff_id, forked_from_question_id=source.question_id,
+                                owner_staff_id=p.staff_id, forked_from_question_id=source.question_id, question_type=source.question_type,
                                 **{k: getattr(source, k) for k in CLASSIFICATION})
                 taxonomy.link_question(db, copy)
                 db.add(copy)
                 db.flush()
-                qv = QuestionVersion(question_id=copy.question_id, version_no=1, created_by=p.staff_id, **m)
+                qv = QuestionVersion(question_id=copy.question_id, version_no=1, created_by=p.staff_id, **m, **typed_extra(old))
                 forked.append(pos)
             db.add(qv)
             db.flush()
             qvid = qv.question_version_id
+            if typed_of[pos]:         # an MSQ's option pictures live in links of their own: the new version keeps them
+                db.add_all([QuestionVersionAsset(question_version_id=qvid, role=a.role, asset_id=a.asset_id) for a in db.scalars(
+                    select(QuestionVersionAsset).where(QuestionVersionAsset.question_version_id == old.question_version_id))])
         else:
             qvid = old.question_version_id            # shared, never copied: history stays one-to-one with the bank
         db.add(PaperVersionQuestion(paper_version_id=nv.paper_version_id, position=pos, question_version_id=qvid))
@@ -1907,6 +1916,13 @@ def copy_questions(pv_id: UUID, body: CopyQuestionsIn, p: Principal = Depends(ge
     return {"question_ids": ids}
 
 
+def typed_extra(old: QuestionVersion) -> dict:
+    """What an MSQ / NAT version carries besides the MCQ columns, so a marks-only correction keeps its type, content and key."""
+    if (old.question_type or qtypes.MCQ) == qtypes.MCQ:
+        return {}
+    return {"question_type": old.question_type, "content": old.content, "answer_key": old.answer_key, "schema_version": old.schema_version}
+
+
 def owns_for_versioning(p: Principal, q: Question, paper: Paper) -> bool:
     """May a correction made in `paper` become the next version of bank question `q`? Only if `q` belongs to the paper's own platform
     or provider - a provider's questions are shared by all its branches, so the branch does not matter here - and the caller may
@@ -1927,11 +1943,8 @@ def validation_summary(result) -> dict:
             "critical": any(not e.get("question") for e in result.errors), "error_count": len(result.errors)}
 
 
-def _transition(db: Session, p: Principal, pv_id: UUID, perm: str, expect: str, to: str, kind: str, reason: str | None):
-    v, paper = _pv(db, pv_id)
-    _scope(p, perm, paper, db, owner_only_for_teachers=True)
-    if v.status != expect:
-        raise api_error(409, "INVALID_TRANSITION", f"Paper version is {v.status}; expected {expect}.")
+def _move(db: Session, p: Principal, v: PaperVersion, to: str, kind: str, reason: str | None) -> None:
+    """Moves `v` to `to` and records the event; the caller commits. Publishing supersedes the paper's other published version."""
     old = v.status
     v.status = to
     if to == "PUBLISHED":
@@ -1941,6 +1954,14 @@ def _transition(db: Session, p: Principal, pv_id: UUID, perm: str, expect: str, 
             other.status = "SUPERSEDED"  # already-scheduled exams keep pointing at their exact version
             _event(db, other, "SUPERSEDED", p.staff_id, "PUBLISHED", "SUPERSEDED", "newer version published")
     _event(db, v, kind, p.staff_id, old, to, reason)
+
+
+def _transition(db: Session, p: Principal, pv_id: UUID, perm: str, expect: str, to: str, kind: str, reason: str | None):
+    v, paper = _pv(db, pv_id)
+    _scope(p, perm, paper, db, owner_only_for_teachers=True)
+    if v.status != expect:
+        raise api_error(409, "INVALID_TRANSITION", f"Paper version is {v.status}; expected {expect}.")
+    _move(db, p, v, to, kind, reason)
     db.commit()
     audit.record(db, f"paper.{kind.lower()}", "SUCCESS", actor=p.staff_id, target_type="paper_version", target_id=pv_id,
                  provider_id=paper.provider_id, branch_id=paper.branch_id, reason=reason, ip=p.ip)
@@ -1955,6 +1976,24 @@ def approve(pv_id: UUID, body: Note, p: Principal = Depends(get_principal), db: 
 @router.post("/paper-versions/{pv_id}/publish", response_model=PaperVersionOut)
 def publish(pv_id: UUID, body: Note, p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
     return _transition(db, p, pv_id, "paper.publish", "APPROVED", "PUBLISHED", "PUBLISHED", body.note)
+
+
+@router.post("/paper-versions/{pv_id}/approve-publish", response_model=PaperVersionOut)
+def approve_and_publish(pv_id: UUID, body: Note, p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+    """Approve and publish a draft in ONE transaction (both steps are recorded in the history and the audit log, as if done one after
+    the other): either the paper ends up published or it stays a draft. Needs both permissions."""
+    v, paper = _pv(db, pv_id)
+    _scope(p, "paper.approve", paper, db, owner_only_for_teachers=True)
+    _scope(p, "paper.publish", paper, db, owner_only_for_teachers=True)
+    if v.status != "VALIDATED":
+        raise api_error(409, "INVALID_TRANSITION", f"Paper version is {v.status}; expected VALIDATED.")
+    _move(db, p, v, "APPROVED", "APPROVED", body.note)
+    _move(db, p, v, "PUBLISHED", "PUBLISHED", body.note)
+    db.commit()
+    for kind in ("APPROVED", "PUBLISHED"):
+        audit.record(db, f"paper.{kind.lower()}", "SUCCESS", actor=p.staff_id, target_type="paper_version", target_id=pv_id,
+                     provider_id=paper.provider_id, branch_id=paper.branch_id, reason=body.note, ip=p.ip)
+    return v
 
 
 @router.post("/paper-versions/{pv_id}/withdraw", response_model=PaperVersionOut)
@@ -1980,16 +2019,21 @@ def _refuse_if_in_published_test(db: Session, pv_id: UUID) -> None:
 
 @router.post("/paper-versions/{pv_id}/override-status", response_model=PaperVersionOut)
 def override_status(pv_id: UUID, body: OverrideIn, p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
-    """Super Admin only. Always records actor, reason, before/after in the paper history and audit log."""
+    """Super Admin, Admin and (own provider's papers only) Provider Admin. Always records actor, reason, before/after in the paper
+    history and audit log. A published version is never changed in place (a correction saves a NEW version), and a withdrawn or
+    superseded one is never revived."""
     v, paper = _pv(db, pv_id)
     p.require(db, "paper.override_status", provider_id=paper.provider_id, branch_id=paper.branch_id)
     reason = need_reason(body.reason)
+    if v.status == "PUBLISHED":
+        raise api_error(409, "OVERRIDE_PUBLISHED", "A published version is never changed in place. Correct a question or its marks: "
+                        "that saves a new version, which you approve and publish.")
+    if v.status in ("WITHDRAWN", "SUPERSEDED"):
+        raise api_error(409, "OVERRIDE_CLOSED", f"A {v.status.lower()} version cannot be brought back. Correct it to save a new version.")
     if body.to_status == "WITHDRAWN":
         _refuse_if_in_published_test(db, pv_id)
-    old, v.status = v.status, body.to_status
-    if body.to_status == "PUBLISHED" and v.published_at is None:
-        v.published_at = utcnow()
-    _event(db, v, "OVERRIDE", p.staff_id, old, body.to_status, reason)
+    old = v.status
+    _move(db, p, v, body.to_status, "OVERRIDE", reason)      # publishing by override supersedes the paper's other published version too
     db.commit()
     audit.record(db, "paper.override_status", "SUCCESS", actor=p.staff_id, target_type="paper_version", target_id=pv_id,
                  provider_id=paper.provider_id, branch_id=paper.branch_id, reason=reason, ip=p.ip,

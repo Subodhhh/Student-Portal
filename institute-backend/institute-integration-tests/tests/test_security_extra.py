@@ -10,13 +10,18 @@ API = "/api/v1"
 
 # ------------------------------------------------------------------ role / permission matrix (spec section 5)
 
-SUPER_ONLY = {"paper.override_status", "result.correct", "billing.refund", "billing.adjust", "settings.platform"}
+SUPER_ONLY = {"result.correct", "billing.refund", "billing.adjust", "settings.platform"}
 
 
 def test_only_super_admin_holds_exceptional_powers():
     assert SUPER_ONLY <= ROLE_PERMISSIONS[Role.SUPER_ADMIN]
     for role in (Role.ADMIN, Role.PROVIDER_ADMIN, Role.BRANCH_ADMIN, Role.TEACHER):
         assert not (SUPER_ONLY & ROLE_PERMISSIONS[role]), role
+
+
+def test_paper_override_belongs_to_super_admin_admin_and_provider_admin_only():
+    holders = {r for r in Role if "paper.override_status" in ROLE_PERMISSIONS[r]}
+    assert holders == {Role.SUPER_ADMIN, Role.ADMIN, Role.PROVIDER_ADMIN}
 
 
 def test_admin_has_routine_billing_but_no_refunds():

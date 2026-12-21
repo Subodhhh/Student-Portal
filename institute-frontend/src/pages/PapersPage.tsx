@@ -8,7 +8,7 @@ import { ApiError, API_URL, api, downloadFile } from "../services/api";
 import { MathText } from "../components/MathText";
 import { RecognitionPreview } from "../components/RecognitionPreview";
 import type { FieldName } from "../components/recognitionModel";
-import { marksText, type QuestionVersion } from "../services/questions";
+import { marksText, PAPER_STATUS_HINT, type QuestionVersion } from "../services/questions";
 import { QuestionPicture, TypeBadge, TypedAnswerView } from "../components/questionBank";
 
 type PV = { paper_version_id: string; paper_id: string; version_no: number; status: string; question_count: number; total_marks: string | null; created_at: string; published_at?: string | null };
@@ -23,10 +23,11 @@ export function PaperDetailPage() {
   const { me } = useAuth();
   const d = useApi<Detail>(`/api/v1/paper-versions/${versionId}`);
   const versions = useApi<PV[]>(d.data ? `/api/v1/papers/${d.data.paper_id}/versions` : null);
-  const [confirm, setConfirm] = useState<null | "approve" | "publish" | "withdraw" | "override">(null);
+  const [confirm, setConfirm] = useState<null | "approve" | "approve-publish" | "publish" | "withdraw" | "override">(null);
+  const [publishedNotice, setPublishedNotice] = useState(false);
   const [reason, setReason] = useState("");
   const [toStatus, setToStatus] = useState("PUBLISHED");
-  const [editing, setEditing] = useState<{ position: number; q: Q } | null>(null);
+  const [editing, setEditing] = useState<{ position: number; q: Q; marks?: boolean } | null>(null);
   const navigate = useNavigate();
   const act = useAction();
   const dl = useAction();
@@ -35,6 +36,10 @@ export function PaperDetailPage() {
   const v = d.data.latest_version!;
   const allow = paperActions(me, d.data.scope);
   const downloadable = ["APPROVED", "PUBLISHED", "SUPERSEDED"].includes(v.status);
+  // a question without marks of its own blocks approval here (a test that decides the marks can still use it through the test wizard)
+  const unmarked = d.data.questions.map((q, i) => ({ q, position: i + 1 })).filter((x) => x.q.marks_positive === null);
+  const canEditMarks = allow.correct && ["VALIDATED", "APPROVED", "PUBLISHED"].includes(v.status);
+  const noMarksTip = unmarked.length ? `${unmarked.length} question${unmarked.length === 1 ? " has" : "s have"} no marks: assign marks first.` : undefined;
   const run = () => act.run(async () => {
     const body = confirm === "override" ? { to_status: toStatus, reason } : confirm === "withdraw" ? { reason } : { note: reason || null };
     await api(`/api/v1/paper-versions/${versionId}/${confirm === "override" ? "override-status" : confirm}`, { method: "POST", body });
@@ -49,12 +54,15 @@ export function PaperDetailPage() {
           {/* offered when this page shows the answers; the server refuses the key otherwise, whatever the page shows */}
           {downloadable && !d.data.questions.some((q) => q.answers_hidden) && <Button variant="secondary" busy={dl.busy}
             onClick={() => void dl.run(() => downloadFile(`/api/v1/paper-versions/${versionId}/answer-key`, "answer-key.pdf"))}>Download Answer Key</Button>}
-          {allow.approve && v.status === "VALIDATED" && <Button onClick={() => setConfirm("approve")}>Approve</Button>}
+          {allow.approve && v.status === "VALIDATED" && <Button disabled={unmarked.length > 0} title={noMarksTip} onClick={() => setConfirm("approve")}>Approve</Button>}
+          {allow.approve && allow.publish && v.status === "VALIDATED" && <Button disabled={unmarked.length > 0} title={noMarksTip} onClick={() => setConfirm("approve-publish")}>Approve & publish</Button>}
           {allow.publish && v.status === "APPROVED" && <Button onClick={() => setConfirm("publish")}>Publish</Button>}
           {allow.withdraw && (v.status === "VALIDATED" || v.status === "APPROVED" || v.status === "PUBLISHED") && <Button variant="danger" onClick={() => setConfirm("withdraw")}>{v.status === "VALIDATED" ? "Reject draft" : "Withdraw"}</Button>}
-          {allow.override && <Button variant="secondary" onClick={() => setConfirm("override")}>Override status</Button>}</>} />
+          {allow.override && ["VALIDATED", "APPROVED", "PUBLISHED"].includes(v.status)
+            && <Button variant="secondary" onClick={() => (v.status === "PUBLISHED" ? setPublishedNotice(true) : setConfirm("override"))}>Override status</Button>}</>} />
       {dl.error && <Alert kind="error">{dl.error}</Alert>}
-      <Alert kind="info">{v.status === "VALIDATED" ? "This is a draft extracted from your file. Check every question, correct anything that is wrong (a correction saves a new version, nothing is overwritten), then approve and publish." : "Versions are immutable. Exams already generated keep the exact version they used; a correction creates the next version, which you approve and publish again."}</Alert>
+      <Alert kind="info"><strong>{PAPER_STATUS_HINT[v.status] ?? v.status}</strong>{" "}{v.status === "VALIDATED" ? "A correction saves a new version; nothing is overwritten." : "Versions are immutable: exams already generated keep the exact version they used, and a correction creates the next version, which you approve and publish again."}</Alert>
+      {v.status === "VALIDATED" && unmarked.length > 0 && <Alert kind="error">{unmarked.length} question{unmarked.length === 1 ? " has" : "s have"} no marks. Assign marks before you can approve.</Alert>}
       <div style={{ height: "var(--space-4)" }} />
       <div className="stack">
         <Card>
@@ -64,7 +72,15 @@ export function PaperDetailPage() {
               <div className="row between"><strong>{i + 1}. <TypeBadge type={q.question_type} /> <MathText text={q.stem} /></strong>
                 {allow.correct && v.status !== "WITHDRAWN" && (!q.question_type || q.question_type === "MCQ_SINGLE")
                   && <Button variant="secondary" small onClick={() => setEditing({ position: i + 1, q })}>Correct</Button>}</div>
-              <span className="muted small">({marksText(q)}{q.topic ? ` · ${q.topic}` : ""})</span>
+              {q.marks_positive === null && v.status !== "WITHDRAWN" && v.status !== "SUPERSEDED"
+                ? (canEditMarks
+                  ? <button type="button" onClick={() => setEditing({ position: i + 1, q, marks: true })}
+                      style={{ background: "none", border: 0, padding: 0, color: "var(--c-danger)", textDecoration: "underline", cursor: "pointer", font: "inherit" }}>
+                      Marks are not assigned to this question. Assign marks</button>
+                  : <span style={{ color: "var(--c-danger)" }}>Marks are not assigned to this question.</span>)
+                : <span className="muted small">({marksText(q)}{q.topic ? ` · ${q.topic}` : ""})</span>}
+              {q.marks_positive !== null && canEditMarks && <>{" "}<button type="button" className="small" onClick={() => setEditing({ position: i + 1, q, marks: true })}
+                style={{ background: "none", border: 0, padding: 0, color: "var(--c-primary)", textDecoration: "underline", cursor: "pointer", font: "inherit" }}>Edit marks</button></>}
               {q.stem_image_id && <QuestionPicture assetId={q.stem_image_id} alt="Question picture" />}
               {q.question_type && q.question_type !== "MCQ_SINGLE"
                 ? <><TypedAnswerView v={q as unknown as QuestionVersion} />
@@ -94,14 +110,22 @@ export function PaperDetailPage() {
         </Card>
       </div>
       {confirm && (
-        <ConfirmDialog title={`${confirm[0].toUpperCase()}${confirm.slice(1)} this version`} message={confirm === "override" ? "Super Admin override. Your reason is recorded permanently." : confirm === "withdraw" ? "Withdrawn papers cannot be used in new exams." : "This action is recorded in the paper history."}
+        <ConfirmDialog title={confirm === "approve-publish" ? "Approve and publish this version" : `${confirm[0].toUpperCase()}${confirm.slice(1)} this version`} message={confirm === "override" ? "Override. Your reason is recorded permanently." : confirm === "withdraw" ? "Withdrawn papers cannot be used in new exams." : confirm === "approve-publish" ? "Approves and publishes in one step: students' exams can use it straight away. Both steps are recorded in the paper history." : "This action is recorded in the paper history."}
           danger={confirm === "withdraw"} busy={act.busy} onCancel={() => setConfirm(null)} onConfirm={() => void run()}>
           {act.error && <Alert kind="error">{act.error}</Alert>}
-          {confirm === "override" && <SelectField label="New status" value={toStatus} onChange={(e) => setToStatus(e.target.value)}>{["VALIDATED", "APPROVED", "PUBLISHED", "WITHDRAWN"].map((s) => <option key={s}>{s}</option>)}</SelectField>}
+          {confirm === "override" && <SelectField label="New status" value={toStatus} onChange={(e) => setToStatus(e.target.value)}>{["VALIDATED", "APPROVED", "PUBLISHED", "WITHDRAWN"].filter((s) => s !== v.status).map((s) => <option key={s}>{s}</option>)}</SelectField>}
           <TextAreaField label={confirm === "override" || confirm === "withdraw" ? "Reason (required)" : "Note (optional)"} value={reason} onChange={(e) => setReason(e.target.value)} />
         </ConfirmDialog>
       )}
-      {editing && <CorrectQuestion versionId={versionId} position={editing.position} q={editing.q} onClose={() => setEditing(null)}
+      {publishedNotice && (
+        <Modal title="Change a published paper" onClose={() => setPublishedNotice(false)}>
+          <p>A published version is never changed in place: students and exams may be using it.</p>
+          <p>To change it, use <strong>Correct</strong> or <strong>Edit marks</strong> on a question. That saves a new draft version, which you approve and publish; the older version is then replaced.</p>
+          <div className="row" style={{ justifyContent: "flex-end" }}><Button onClick={() => setPublishedNotice(false)}>OK</Button></div>
+        </Modal>
+      )}
+      {editing && <CorrectQuestion versionId={versionId} position={editing.position} q={editing.q} marksMode={!!editing.marks}
+        others={unmarked.filter((x) => x.position !== editing.position).map((x) => ({ position: x.position, msq: x.q.question_type === "MCQ_MULTI" }))} onClose={() => setEditing(null)}
         onSaved={(newVersionId) => { setEditing(null); navigate(`/papers/${newVersionId}`); }} />}
       <span className="sr-only">{API_URL}</span>
     </>
@@ -138,11 +162,16 @@ function VersionChanges({ current, versions, questions }: { current: PV; version
   );
 }
 
-function CorrectQuestion({ versionId, position, q, onClose, onSaved }: { versionId: string; position: number; q: Q; onClose: () => void; onSaved: (newVersionId: string) => void }) {
+function CorrectQuestion({ versionId, position, q, marksMode = false, others = [], onClose, onSaved }:
+  { versionId: string; position: number; q: Q; marksMode?: boolean; others?: { position: number; msq: boolean }[]; onClose: () => void; onSaved: (newVersionId: string) => void }) {
   const act = useAction();
+  const typed = !!q.question_type && q.question_type !== "MCQ_SINGLE";      // MSQ / NAT: only the marks can be set on the paper
+  const msq = q.question_type === "MCQ_MULTI";                               // an MSQ never loses marks
+  const missing = q.marks_positive === null;
+  const [applyAll, setApplyAll] = useState(false);
   const [f, setF] = useState({ stem: q.stem, option_a: q.option_a, option_b: q.option_b, option_c: q.option_c, option_d: q.option_d, correct_option: q.correct_option ?? "A",
     marks_positive: q.marks_positive ?? "", marks_negative: q.marks_negative ?? "", explanation: q.explanation ?? "", topic: q.topic ?? "" });
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useState(marksMode ? (missing ? `Marks assigned to question ${position}` : `Marks changed on question ${position}`) : "");
   const [problems, setProblems] = useState<UploadError[]>([]);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
   // the live preview of a changed text field: the server's recognition of exactly what would be saved
@@ -155,13 +184,15 @@ function CorrectQuestion({ versionId, position, q, onClose, onSaved }: { version
     setProblems([]);
     // Only fields that actually changed are sent; the server re-validates the whole paper.
     const edit: Record<string, unknown> = { position };
-    (Object.keys(f) as (keyof typeof f)[]).forEach((k) => {
+    (Object.keys(f) as (keyof typeof f)[]).filter((k) => !typed || k === "marks_positive" || k === "marks_negative").forEach((k) => {
       // fields that may be empty (no explanation, topic or marks of its own) compare as ""
       const before = k === "explanation" || k === "topic" || k === "marks_positive" || k === "marks_negative" ? (q[k] ?? "") : String(q[k as keyof Q]);
       if (f[k] !== before) edit[k] = f[k];
     });
     try {
-      const r = await api<{ paper_version_id: string }>(`/api/v1/paper-versions/${versionId}/revisions`, { method: "POST", body: { edits: [edit], reason } });
+      const edits = [edit, ...(marksMode && missing && applyAll && f.marks_positive.trim()
+        ? others.map((o) => ({ position: o.position, marks_positive: f.marks_positive, ...(!o.msq && f.marks_negative.trim() ? { marks_negative: f.marks_negative } : {}) })) : [])];
+      const r = await api<{ paper_version_id: string }>(`/api/v1/paper-versions/${versionId}/revisions`, { method: "POST", body: { edits, reason } });
       onSaved(r.paper_version_id);
     } catch (e) {
       if (e instanceof ApiError && e.code === "REVISION_INVALID") { setProblems((e.extra.errors as UploadError[]) ?? []); throw new Error("The corrected paper is not valid. Nothing was saved.", { cause: e }); }
@@ -169,28 +200,34 @@ function CorrectQuestion({ versionId, position, q, onClose, onSaved }: { version
     }
   });
   return (
-    <Modal title={`Correct question ${position}`} onClose={onClose}>
-      <p className="small muted">Saving creates the next version of this paper; this version stays exactly as it is.</p>
-      <p className="small muted">Type mathematics as you would on paper (½(ln x)²+C, ∫ (ln x)/x dx, x^(n+1), [[1,0],[0,2]]) or as LaTeX. Every field you change shows a live preview of exactly what will be saved; a formula that cannot be read with certainty is explained there, with the possible readings to choose from.</p>
+    <Modal title={marksMode ? `${missing ? "Assign marks to" : "Edit marks of"} question ${position}` : `Correct question ${position}`} onClose={onClose}>
+      <p className="small muted">Saving creates the next version of this paper (a draft you then approve and publish); this version stays exactly as it is.</p>
+      {!typed && <p className="small muted">Type mathematics as you would on paper (½(ln x)²+C, ∫ (ln x)/x dx, x^(n+1), [[1,0],[0,2]]) or as LaTeX. Every field you change shows a live preview of exactly what will be saved; a formula that cannot be read with certainty is explained there, with the possible readings to choose from.</p>}
       {act.error && <Alert kind="error">{act.error}</Alert>}
       {problems.length > 0 && <DataTable rows={problems} rowKey={(e) => `${e.row}-${e.field}-${e.message}`} columns={[{ header: "Question", render: (e) => e.row ?? "—" }, { header: "Field", render: (e) => e.field ?? "—" }, { header: "Problem", render: (e) => e.message }]} />}
+      {typed ? <div className="stack"><strong><MathText text={q.stem} /></strong><TypedAnswerView v={q as unknown as QuestionVersion} />
+        <p className="small muted">This is an {msq ? "MSQ" : "NAT"} question: its text and answer are corrected in the Question Bank. Here you set its marks.</p></div> : <>
       <TextAreaField label="Question" value={f.stem} onChange={set("stem")} />
       {live("stem", "question")}
       <div className="grid cols-2">
         {(["option_a", "option_b", "option_c", "option_d"] as const).map((k) => <div key={k}><Field label={`Option ${k.slice(-1).toUpperCase()}`} value={f[k]} onChange={set(k)} />{live(k, k)}</div>)}
       </div>
-      <div className="grid cols-3">
-        <SelectField label="Correct answer" value={f.correct_option} onChange={set("correct_option")}>{["A", "B", "C", "D"].map((o) => <option key={o}>{o}</option>)}</SelectField>
-        <Field label="Marks" value={f.marks_positive} onChange={set("marks_positive")} inputMode="decimal" />
-        <Field label="Negative marks" value={f.marks_negative} onChange={set("marks_negative")} inputMode="decimal" />
+      <SelectField label="Correct answer" value={f.correct_option} onChange={set("correct_option")}>{["A", "B", "C", "D"].map((o) => <option key={o}>{o}</option>)}</SelectField></>}
+      {/* in the marks flow the marks are what the user came for: outlined red until filled, and focused */}
+      <div className="grid cols-2" style={marksMode && missing ? { outline: "2px solid var(--c-danger)", outlineOffset: 4, borderRadius: 6 } : undefined}>
+        <Field label="Marks" value={f.marks_positive} onChange={set("marks_positive")} inputMode="decimal" autoFocus={marksMode} />
+        {msq ? <p className="small muted">An MSQ question never loses marks.</p> : <Field label="Negative marks" value={f.marks_negative} onChange={set("marks_negative")} inputMode="decimal" />}
       </div>
+      {marksMode && missing && others.length > 0 && <label className="row checkbox-field"><input type="checkbox" checked={applyAll} onChange={(e) => setApplyAll(e.target.checked)} />
+        Apply the same marks to the other {others.length} unmarked question{others.length === 1 ? "" : "s"} (saves one version)</label>}
+      {!typed && <>
       <Field label="Topic (optional)" value={f.topic} onChange={set("topic")} />
       <TextAreaField label="Explanation (optional)" value={f.explanation} onChange={set("explanation")} />
-      {live("explanation", "explanation")}
+      {live("explanation", "explanation")}</>}
       <TextAreaField label="Why are you correcting this? (required)" value={reason} onChange={(e) => setReason(e.target.value)} />
       <div className="row" style={{ justifyContent: "flex-end" }}>
         <Button variant="secondary" onClick={onClose}>Cancel</Button>
-        <Button busy={act.busy} disabled={reason.trim().length < 5} onClick={() => void submit()}>Save as new version</Button>
+        <Button busy={act.busy} disabled={reason.trim().length < 5 || (marksMode && missing && !f.marks_positive.trim())} onClick={() => void submit()}>Save as new version</Button>
       </div>
     </Modal>
   );

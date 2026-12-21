@@ -5,7 +5,7 @@ import { useScope } from "../auth/ScopeContext";
 import { isGlobalRole } from "../auth/roles";
 import NeedBranch from "../components/NeedBranch";
 import { AddQuestion, BuildPapersDialog, QuestionBrowser } from "../components/questionBank";
-import type { BankQuestion, BuiltPaper, Source } from "../services/questions";
+import { PAPER_STATUS_HINT, type BankQuestion, type BuiltPaper, type Source } from "../services/questions";
 import { Alert, Button, Card, DataTable, EmptyState, Field, PageHeader, Pagination, SearchField, SelectField, Spinner, StatusBadge, Tabs } from "../components/ui";
 import { useAction, useApi, useReference } from "../hooks/useApi";
 import { ApiError, api, type Page } from "../services/api";
@@ -187,7 +187,7 @@ function PaperList({ scope, providerId, branchId }: { scope: "GLOBAL" | "PROVIDE
               { header: "Subject", render: (p) => sName(p.subject_id) },
               { header: "Exam / class", render: (p) => [p.exam_type, p.target_class].filter(Boolean).join(" · ") || "—" },
               { header: "Latest version", render: (p) => (p.latest_version ? `v${p.latest_version.version_no} · ${p.latest_version.question_count} q · ${Number(p.latest_version.total_marks)} marks` : "—") },
-              { header: "Status", render: (p) => (p.latest_version ? <StatusBadge status={p.latest_version.status} /> : "—") },
+              { header: "Status", render: (p) => (p.latest_version ? <><StatusBadge status={p.latest_version.status} /><div className="muted small">{PAPER_STATUS_HINT[p.latest_version.status]}</div></> : "—") },
             ]} />
           <Pagination page={page} pageSize={20} total={list.data?.total ?? 0} onChange={setPage} />
         </>

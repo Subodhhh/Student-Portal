@@ -65,7 +65,7 @@ _ALL = {
 ROLE_PERMISSIONS: dict[Role, set[str]] = {
     Role.SUPER_ADMIN: set(_ALL),
     Role.ADMIN: _ALL - {
-        "paper.override_status", "result.correct", "result.correct.own", "billing.refund", "billing.adjust",
+        "result.correct", "result.correct.own", "billing.refund", "billing.adjust",
         "settings.platform",
     },
     Role.PROVIDER_ADMIN: {
@@ -77,6 +77,7 @@ ROLE_PERMISSIONS: dict[Role, set[str]] = {
         "enrollment.transfer_request", "enrollment.transfer_approve", "teaching.assign",
         "question.read", "question.manage", "taxonomy.manage",
         "paper.upload", "paper.create", "paper.approve", "paper.publish", "paper.read",
+        "paper.override_status",     # of the provider's own papers only (Principal.can matches the provider); never a platform paper
         "examplan.manage", "test.create", "exam.read", "exam.generate", "exam.schedule", "exam.publish",
         "result.read", "result.correct.own", "analytics.read", "notification.manage", "notification.read",
         "support.manage", "billing.read", "settings.provider", "settings.branch", "audit.read",

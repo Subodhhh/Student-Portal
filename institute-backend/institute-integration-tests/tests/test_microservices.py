@@ -280,6 +280,7 @@ NEW_ROUTES = {
     ("POST", f"{API}/exams/{{exam_id}}/outbox/requeue"),                          # Super Admin: send a failed delivery again
     ("GET", f"{API}/exams"),                                                      # Results: every exam in scope, no branch to choose
     ("POST", f"{API}/batches/{{batch_id}}/members"),                              # add enrolled students to an existing batch
+    ("POST", f"{API}/paper-versions/{{pv_id}}/approve-publish"),                  # approve and publish a draft in one step
     ("GET", f"{API}/paper-versions/{{pv_id}}/pdf"),                               # question paper PDF, one at a time
     ("GET", f"{API}/paper-versions/{{pv_id}}/answer-key"),                        # answer key PDF, separately authorized
     ("POST", f"{API}/paper-versions/{{pv_id}}/copy-questions"),                   # copy questions of a stored paper into a new paper

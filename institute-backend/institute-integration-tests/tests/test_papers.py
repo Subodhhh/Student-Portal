@@ -189,19 +189,61 @@ def test_cross_tenant_paper_access_denied(client, world, setup, make_staff, logi
     assert f.status_code == 200 and f.headers["content-disposition"].startswith("attachment") and f.text == GOOD
 
 
-def test_super_admin_override_requires_reason_and_is_recorded(client, world, setup, make_staff, login):
+def test_override_is_for_super_admin_admin_and_the_providers_admin_only_and_is_recorded(client, world, setup, make_staff, login):
     _, ba = make_staff([(Role.BRANCH_ADMIN, world["p1"], world["p1b1"])])
     _, ad = make_staff([(Role.ADMIN, None, None)])
     _, sa = make_staff([(Role.SUPER_ADMIN, None, None)])
+    _, pa = make_staff([(Role.PROVIDER_ADMIN, world["p1"], None)])
+    _, other_pa = make_staff([(Role.PROVIDER_ADMIN, world["p2"], None)])
     pv = upload(client, login(ba), world, setup).json()["paper_version_id"]
-    body = {"to_status": "PUBLISHED", "reason": "regulator-mandated correction"}
-    assert client.post(f"{API}/paper-versions/{pv}/override-status", json=body, headers=login(ba)).status_code == 403
-    assert client.post(f"{API}/paper-versions/{pv}/override-status", json=body, headers=login(ad)).status_code == 403   # Admin cannot override
-    h = login(sa)
-    assert client.post(f"{API}/paper-versions/{pv}/override-status", json={**body, "reason": ""}, headers=h).status_code == 422
-    assert client.post(f"{API}/paper-versions/{pv}/override-status", json=body, headers=h).json()["status"] == "PUBLISHED"
-    hist = client.get(f"{API}/paper-versions/{pv}", headers=h).json()["history"]
+    url = f"{API}/paper-versions/{pv}/override-status"
+    body = {"to_status": "APPROVED", "reason": "regulator-mandated correction"}
+    for no in (login(ba), login(setup["tcode"]), login(other_pa)):          # Branch Admin, Teacher, another provider's admin
+        assert client.post(url, json=body, headers=no).status_code == 403
+    assert client.post(url, json={**body, "reason": ""}, headers=login(sa)).status_code == 422
+    assert client.post(url, json=body, headers=login(ad)).json()["status"] == "APPROVED"                               # Admin
+    assert client.post(url, json={**body, "to_status": "VALIDATED"}, headers=login(pa)).json()["status"] == "VALIDATED"  # Provider Admin: back to draft
+    assert client.post(url, json={**body, "to_status": "APPROVED"}, headers=login(sa)).json()["status"] == "APPROVED"
+    hist = client.get(f"{API}/paper-versions/{pv}", headers=login(sa)).json()["history"]
     assert hist[-1]["event"] == "OVERRIDE" and hist[-1]["reason"] == body["reason"] and hist[-1]["from"] == "VALIDATED"
+
+
+def test_a_published_version_is_never_overridden_and_a_closed_one_is_never_revived(client, world, setup, make_staff, login):
+    _, sa = make_staff([(Role.SUPER_ADMIN, None, None)])
+    h = login(sa)
+    pv = upload(client, h, world, setup).json()["paper_version_id"]
+    url = f"{API}/paper-versions/{pv}/override-status"
+    assert client.post(f"{API}/paper-versions/{pv}/approve-publish", json={}, headers=h).json()["status"] == "PUBLISHED"
+    r = client.post(url, json={"to_status": "VALIDATED", "reason": "wrong marks"}, headers=h)
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "OVERRIDE_PUBLISHED"
+    assert client.post(f"{API}/paper-versions/{pv}/withdraw", json={"reason": "retired"}, headers=h).status_code == 200
+    r = client.post(url, json={"to_status": "PUBLISHED", "reason": "bring it back"}, headers=h)
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "OVERRIDE_CLOSED"
+
+
+def test_overriding_a_draft_to_published_supersedes_the_other_published_version(client, world, setup, make_staff, login):
+    _, sa = make_staff([(Role.SUPER_ADMIN, None, None)])
+    h = login(sa)
+    v1 = upload(client, h, world, setup).json()["paper_version_id"]
+    client.post(f"{API}/paper-versions/{v1}/approve-publish", json={}, headers=h)
+    v2 = client.post(f"{API}/paper-versions/{v1}/revisions", json={"edits": [{"position": 2, "marks_positive": "5"}], "reason": "marks fixed"}, headers=h).json()["paper_version_id"]
+    assert client.post(f"{API}/paper-versions/{v2}/override-status", json={"to_status": "PUBLISHED", "reason": "urgent fix"}, headers=h).json()["status"] == "PUBLISHED"
+    assert client.get(f"{API}/paper-versions/{v1}", headers=h).json()["latest_version"]["status"] == "SUPERSEDED"
+
+
+def test_approve_and_publish_is_one_step_with_both_events_recorded(client, world, setup, make_staff, login, db_factory):
+    from institute_common.models.staff import AuditLog
+    _, ba = make_staff([(Role.BRANCH_ADMIN, world["p1"], world["p1b1"])])
+    h = login(ba)
+    pv = upload(client, h, world, setup).json()["paper_version_id"]
+    r = client.post(f"{API}/paper-versions/{pv}/approve-publish", json={"note": "checked"}, headers=h)
+    assert r.status_code == 200 and r.json()["status"] == "PUBLISHED" and r.json()["published_at"]
+    d = client.get(f"{API}/paper-versions/{pv}", headers=h).json()
+    assert [(e["event"], e["from"], e["to"]) for e in d["history"][-2:]] == [("APPROVED", "VALIDATED", "APPROVED"), ("PUBLISHED", "APPROVED", "PUBLISHED")]
+    with db_factory() as db:
+        assert {a.action for a in db.query(AuditLog).filter(AuditLog.target_id == pv)} >= {"paper.approved", "paper.published"}
+    again = client.post(f"{API}/paper-versions/{pv}/approve-publish", json={}, headers=h)
+    assert again.status_code == 409 and again.json()["detail"]["code"] == "INVALID_TRANSITION"
 
 
 def test_paper_sharing_is_management_only(client, world, setup, make_staff, login):

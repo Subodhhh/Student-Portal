@@ -61,6 +61,6 @@ export function paperActions(me: { primary_role: Role; permissions: string[]; as
   const allowed = scope !== "GLOBAL" || platform;
   return {
     approve: allowed && has("paper.approve"), publish: allowed && has("paper.publish"), withdraw: allowed && has("paper.publish"),
-    correct: allowed && has("paper.create"), override: me?.primary_role === "SUPER_ADMIN",
+    correct: allowed && has("paper.create"), override: allowed && has("paper.override_status"),
   };
 }

@@ -48,8 +48,8 @@ is never the boundary.
   them and never creates a duplicate (email match is a hard stop; phone match needs explicit confirmation).
 * **Scope**: Super Admin/Admin platform-wide; Provider Admin one provider; Branch Admin one branch; a Teacher
   reaches branch/subject/batch data only through teaching assignments.
-* **Hierarchy**: only a Super Admin can create, modify or deactivate a Super Admin; Admin cannot override paper
-  status, refund/adjust, correct results or change platform settings; Provider/Branch admins grant only roles
+* **Hierarchy**: only a Super Admin can create, modify or deactivate a Super Admin; Admin cannot
+  refund/adjust, correct results or change platform settings; Provider/Branch admins grant only roles
   below them inside their scope; nobody changes their own roles; a Teacher approves/publishes only their own papers.
 * Cross-branch student transfers need Provider Admin approval; the old enrollment is closed and events are appended.
 
@@ -76,8 +76,10 @@ is never the boundary.
 
 1. **Papers**: CSV or one-sheet `.xlsx` upload (max 2 MB, 500 questions). *Any* failing row rejects the whole paper: nothing is
    imported and row/field errors are returned. Success creates immutable question versions and a `VALIDATED` paper version, then
-   `APPROVED`, then `PUBLISHED` (a previously published version becomes `SUPERSEDED`). Full status history; a Super Admin override
-   needs a reason and is audited. Both formats go through the same validator. `.xlsx` is read with the standard library only:
+   `APPROVED`, then `PUBLISHED` (a previously published version becomes `SUPERSEDED`). Full status history; `POST .../approve-publish` does the two steps in one transaction.
+   An override (Super Admin, Admin, and a Provider Admin for the provider's own papers) needs a reason and is audited; a published
+   version is never overridden in place (a correction saves a new version) and a withdrawn or superseded one is never revived.
+   Marks of a question (also an MSQ/NAT one) can be set on a paper through a revision: the next version keeps its type and key. Both formats go through the same validator. `.xlsx` is read with the standard library only:
    formulas, macros, external links/embedded objects, DOCTYPE/entity declarations, merged or hidden cells/rows/columns/sheets,
    several sheets, oversized or heavily compressed parts are all rejected rather than interpreted. **Word (.docx)** papers are accepted as
    a table with the CSV columns or as numbered question blocks (`1. …`, `A) … D) …`, `Answer: B`, optional `Marks:`/`Negative:` or
@@ -235,6 +237,7 @@ The list below is generated from the running application's OpenAPI schema.
 - `POST /api/v1/branches/{branch_id}/subjects/{subject_id}/papers/upload`
 - `GET /api/v1/paper-versions/{pv_id}`
 - `POST /api/v1/paper-versions/{pv_id}/approve`
+- `POST /api/v1/paper-versions/{pv_id}/approve-publish`
 - `POST /api/v1/paper-versions/{pv_id}/override-status`
 - `POST /api/v1/paper-versions/{pv_id}/publish`
 - `POST /api/v1/paper-versions/{pv_id}/withdraw`

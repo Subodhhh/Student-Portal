@@ -129,3 +129,13 @@ export function groupBySubject(selected: Map<string, BankQuestion>) {
 /** "+4 / −1", or the note that the test decides the marks of a question without marks of its own. */
 export const marksText = (v: { marks_positive: string | null; marks_negative: string | null }) =>
   v.marks_positive === null ? "Set by the test" : `+${Number(v.marks_positive)} / −${Number(v.marks_negative)}`;
+
+
+/** One line under a paper version's status badge: what the state means and what to do next. */
+export const PAPER_STATUS_HINT: Record<string, string> = {
+  VALIDATED: "Draft: check every question and give each one marks.",
+  APPROVED: "Approved: checked and locked. Publish it to start using it.",
+  PUBLISHED: "Published: live. To change it, edit a question or its marks; that creates a new version.",
+  WITHDRAWN: "Withdrawn: no longer usable for new exams.",
+  SUPERSEDED: "Superseded: a newer version is published.",
+};
