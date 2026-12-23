@@ -32,7 +32,8 @@ jobs:
       - name: Gateway configuration is up to date with the services' routes
         run: python scripts/gen_gateway_conf.py --check
       - name: Dependency vulnerability scan
-        run: pip-audit -r institute-backend/institute-common/requirements.txt
+        # CVE-2026-137940 (Pillow ImageMath): no fixed release yet, and this code never imports ImageMath. Drop when one is out.
+        run: pip-audit -r institute-backend/institute-common/requirements.txt --ignore-vuln CVE-2026-137940
 
   postgres:
     # Service migration chains vs the legacy chain on a real throwaway PostgreSQL (fresh install, adoption of an existing schema,

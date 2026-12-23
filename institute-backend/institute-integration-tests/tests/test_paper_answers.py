@@ -16,6 +16,7 @@ from inst_paper.services import paper_read
 from inst_paper.services.image_assets import referenced_by_question, store_images
 from inst_paper.services.paper_read import ReadResult
 from inst_paper.services.question_images import check_image
+from tests.conftest import allow_history_edit
 from tests.test_bulk_import import bi, store, xlsx, q  # noqa: F401  (fixtures and helpers)
 from tests.test_paper_reads import API, job_of, pdf, work
 from tests.test_marking_rules_api import rules_plan
@@ -150,6 +151,7 @@ def test_a_solution_picture_is_withheld_like_the_answer(client, world, tc, gtest
                                                            == QuestionVersion.question_version_id)
                               .where(PaperVersionQuestion.paper_version_id == version.paper_version_id)).first()
         asset = store_images(db, None, [check_image(SOLUTION, "solution.png")], question.created_by, None)[SOLUTION_ID]
+        allow_history_edit(db)
         question.explanation_image_id = asset
         db.commit()
     assert client.get(f"{API}/question-images/{asset}", headers=login(teacher)).status_code == 404
@@ -166,6 +168,7 @@ def test_the_solution_picture_travels_with_the_exam(client, world, tc, login, db
         version = db.scalars(select(QuestionVersion).join(PaperVersionQuestion, PaperVersionQuestion.question_version_id
                                                            == QuestionVersion.question_version_id)).first()
         asset = store_images(db, None, [check_image(SOLUTION, "solution.png")], version.created_by, None)[SOLUTION_ID]
+        allow_history_edit(db)
         for row in db.scalars(select(QuestionVersion)):
             row.explanation_image_id = asset
         db.commit()

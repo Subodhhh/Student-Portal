@@ -11,7 +11,7 @@ python-multipart==0.0.32
 redis==8.1.0
 tzdata==2026.5
 uvicorn==0.54.0
-pypdf==6.21.4
+pypdf==7.2.0
 # Hardened XML parsing of uploaded Office files (paper service); PSF licence, pure Python.
 defusedxml==0.7.1
 # PDF generation dependencies; Pillow is pinned here for consistent versions across Institute services and CI.

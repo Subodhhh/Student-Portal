@@ -8,7 +8,7 @@ import pytest
 from PIL import Image
 from sqlalchemy import func, select
 
-from institute_common.models.papers import Paper, PaperVersion, PaperVersionQuestion, Question, QuestionImageAsset, QuestionVersion
+from institute_common.models.papers import Paper, PaperVersionQuestion, Question, QuestionImageAsset, QuestionVersion
 from institute_common.models.paper_read import PaperReadJob
 from inst_paper.services import paper_read
 from inst_paper.services.paper_read import ReadResult
@@ -26,7 +26,7 @@ def png() -> tuple[str, bytes]:
 
 PICTURE_ID, PICTURE = png()
 MCQ = {"type": "MCQ", "stem": [{"type": "text", "value": "What is the SI unit of force?"}],
-       "options": [{"label": x, "text": t, "image": None} for x, t in zip("ABCD", ("Joule", "Newton", "Watt", "Pascal"))], "answer": "B",
+       "options": [{"label": x, "text": t, "image": None} for x, t in zip("ABCD", ("Joule", "Newton", "Watt", "Pascal"), strict=True)], "answer": "B",
        "solution": "Force is measured in newtons."}
 MSQ = {"type": "MSQ", "stem": [{"type": "text", "value": "Which are vectors?"}, {"type": "image", "value": PICTURE_ID}],
        "options": [{"label": "A", "text": "Force", "image": None}, {"label": "B", "text": "Mass", "image": None},

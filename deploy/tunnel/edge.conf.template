@@ -40,7 +40,7 @@ limit_req_zone $binary_remote_addr zone=razorpay_webhook:1m rate=10r/s;
 map "$request_method $uri" $edge_upstream {
     default "";
     # Student: authentication
-    "~^POST /student/auth/(login|logout|forgot-password|reset-password)$"          "student-authentication-service:8000";
+    "~^POST /student/auth/(login|logout|forgot-password|reset-password|email-change/request|email-change/confirm)$"          "student-authentication-service:8000";
     "~^GET /student/auth/me$"                                                      "student-authentication-service:8000";
     # Student: profile, enrollments
     "~^(GET|PUT) /student/profile$"                                                "student-profile-service:8001";

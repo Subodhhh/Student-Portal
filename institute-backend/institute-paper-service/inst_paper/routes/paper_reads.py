@@ -41,7 +41,7 @@ from sqlalchemy.orm import Session
 from institute_common.config import settings
 from institute_common.core import audit
 from institute_common.core.security import Principal, api_error, get_principal
-from institute_common.database import get_db, utcnow
+from institute_common.database import get_db
 from institute_common.models.paper_read import PaperReadJob, PaperReadQuestion
 from institute_common.objectstore import ObjectMissing, ObjectStoreError, get_object_store
 from institute_common.util import paginate

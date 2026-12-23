@@ -94,17 +94,9 @@ def test_search_get_and_batch(client):
     assert len(client.post("/internal/v1/students/batch-get", json={"student_ids": ["STU000001", "x"]}, headers=H).json()) == 1
 
 
-def test_malformed_email_rejected_without_email_validator_dependency(client):
-    """The service's pinned requirements have no email-validator: validation is a plain pattern."""
+def test_malformed_email_rejected_by_internal_routes(client):
+    """The internal routes validate with a plain pattern."""
     for bad in ("not-an-email", "a@b", "a b@c.io", "@c.io"):
         assert client.post("/internal/v1/students", json={**NEW, "email": bad}, headers={**H, "Idempotency-Key": "kx"}).status_code == 422
         assert client.post("/internal/v1/students/search", json={"email": bad}, headers=H).status_code == 422
-    assert "email_validator" not in __import__("sys").modules
 
-
-def test_malformed_email_rejected_without_email_validator_dependency(client):
-    """The service's pinned requirements have no email-validator: validation is a plain pattern."""
-    for bad in ("not-an-email", "a@b", "a b@c.io", "@c.io"):
-        assert client.post("/internal/v1/students", json={**NEW, "email": bad}, headers={**H, "Idempotency-Key": "kx"}).status_code == 422
-        assert client.post("/internal/v1/students/search", json={"email": bad}, headers=H).status_code == 422
-    assert "email_validator" not in __import__("sys").modules

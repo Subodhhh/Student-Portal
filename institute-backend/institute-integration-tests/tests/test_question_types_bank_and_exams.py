@@ -10,6 +10,7 @@ import pytest
 from institute_common.config import settings
 from inst_exam.services import outbox
 from inst_paper.services import paper_pdf
+from tests.conftest import allow_history_edit
 from tests.test_exams import create_plan, ctx, pa  # noqa: F401  (fixtures)
 from tests.test_result_corrections import fakes, key_fix, super_admin  # noqa: F401  (fixtures)
 from tests.test_student_integration import live_exam  # noqa: F401  (fixture)
@@ -238,6 +239,7 @@ def test_a_solution_travels_in_the_payload_only_when_the_question_has_one(client
     job = generate(client, h, plan_id, key="solution")
     exam = client.get(f"{API}/exams/{job['exam_id']}", headers=h).json()
     with db_factory() as db:
+        allow_history_edit(db)
         db.query(QuestionVersion).filter_by(stem="Typed Q2").update({"explanation": "Both A and C hold."})
         db.commit()
         questions = outbox.build_payload(db, UUID(exam["exam_version_id"]))["questions"]

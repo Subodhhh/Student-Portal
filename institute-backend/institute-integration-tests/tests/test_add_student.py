@@ -1,13 +1,12 @@
 """An institute admin adds a student to an already published exam (typically one renewed late)."""
 from datetime import timedelta
-from uuid import UUID
 
 import pytest
 
 from institute_common.core.roles import Role
 from institute_common.database import utcnow
 from institute_common.models.academics import EnrollmentAcademicProfile
-from institute_common.models.exams import ExamVersion, StudentExamAssignment
+from institute_common.models.exams import StudentExamAssignment
 from institute_common.models.org import Enrollment
 from inst_exam.services import outbox
 from tests.test_exams import API, FakePublisher, create_plan, ctx, pa  # noqa: F401  (fixtures)
@@ -77,7 +76,7 @@ def test_only_the_institutes_own_admins(client, world, ctx, pa, make_staff, logi
     assert add(client, login(branch_admin), exam).status_code == 201
 
 
-def test_refused_when_not_renewed_closed_or_the_student_portal_fails(client, pa, login, db_factory, pub, exam):  # noqa: F811
+def test_refused_when_not_renewed_closed_or_the_student_portal_fails(client, pa, login, db_factory, pub, exam, monkeypatch):  # noqa: F811
     deliver(db_factory, pub)
     h = login(pa)
     with db_factory() as db:
@@ -92,7 +91,6 @@ def test_refused_when_not_renewed_closed_or_the_student_portal_fails(client, pa,
     assert code(add(client, h, exam)) == (502, "STUDENT_PORTAL_UNAVAILABLE")
     with db_factory() as db:
         assert db.query(StudentExamAssignment).count() == 2                         # nothing was recorded
-        ev = db.query(ExamVersion).filter(ExamVersion.exam_id == UUID(exam)).one()
-        ev.end_at = utcnow() - timedelta(minutes=1)
-        db.commit()
+    # a published version is immutable in PostgreSQL, so move the clock past the exam instead
+    monkeypatch.setattr("inst_exam.routes.exams.utcnow", lambda: utcnow() + timedelta(days=30))
     assert code(add(client, h, exam)) == (409, "EXAM_CLOSED")

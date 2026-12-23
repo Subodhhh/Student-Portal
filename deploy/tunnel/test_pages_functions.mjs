@@ -300,5 +300,9 @@ test("edge: secrets and spoofable headers are never passed to a backend", () => 
     assert.match(template, new RegExp(`proxy_set_header ${h} "";`), h);
   }
   assert.match(template, /proxy_set_header X-Forwarded-For \$edge_client_ip;/);
-  assert.match(template, /if \(\$edge_authorized = 0\) \{\s*return 404/);
+  assert.match(template, /if \(\$edge_allowed = 0\) \{\s*return 404/);
+  // without the edge key, exactly one route is open: the Razorpay webhook (it checks its own signature)
+  const allowed = template.split('map "$edge_authorized $request_method $uri" $edge_allowed {')[1].split("\n}")[0];
+  assert.deepEqual(allowed.split("\n").map((l) => l.trim()).filter(Boolean),
+    ["default 0;", '"~^1 " 1;', '"0 POST /institute/api/v1/payments/razorpay/webhook" 1;']);
 });

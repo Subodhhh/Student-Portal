@@ -49,6 +49,13 @@ PASSWORD = "correct horse battery staple"
 TEST_PG = os.environ.get("TEST_DATABASE_URL")
 
 
+def allow_history_edit(db):
+    """Test setup only: lets this one transaction edit a published row (PostgreSQL forbids it; SQLite has no such trigger)."""
+    if TEST_PG:
+        from sqlalchemy import text
+        db.execute(text("SET LOCAL session_replication_role = replica"))
+
+
 @pytest.fixture()
 def db_factory():
     if TEST_PG:
