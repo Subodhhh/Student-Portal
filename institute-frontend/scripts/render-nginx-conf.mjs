@@ -26,7 +26,9 @@ export function contentSecurityPolicy(origins) {
   const api = origins.join(" ");
   return [
     "default-src 'self'",
-    "script-src 'self'",
+    // Razorpay Checkout (online fee payment) is the only third-party code allowed, and only from these exact hosts.
+    "script-src 'self' https://checkout.razorpay.com",
+    "frame-src https://api.razorpay.com https://checkout.razorpay.com",
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self' data:",
     `img-src 'self' data: blob: https: ${api}`.trim(),

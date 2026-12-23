@@ -3,6 +3,7 @@ import { useAuth, type Role } from "../auth/AuthContext";
 import { ROLE_LABEL } from "../auth/nav";
 import { CATEGORIES, isGlobalRole } from "../auth/roles";
 import { Alert, Button, Card, DataTable, EmptyState, PageHeader, Spinner, StatCard, StatusBadge } from "../components/ui";
+import RenewalBanner, { type RenewalDue } from "./billing/RenewalBanner";
 import { useApi } from "../hooks/useApi";
 import type { Page } from "../services/api";
 import { StudentCount } from "../components/StudentCount"; // Kept for RoleDashboard
@@ -19,6 +20,7 @@ type Dash = Record<string, unknown> & {
   pending_transfers?: number;
   open_tickets?: number;
   unpaid_invoices?: number;
+  renewal?: RenewalDue[];
   my_papers?: number;
   teaching?: { subject: string; branch_id: string }[];
 };
@@ -296,6 +298,7 @@ function RoleDashboard({ data }: { data: Dash }) {
 
       {/* UI FIX: Added marginTop to separate header from content */}
       <div className="stack" style={{ marginTop: "1.5rem" }}>
+        {!!data.renewal?.length && <RenewalBanner due={data.renewal} />}
         <div className="grid stats">
           {data.branches !== undefined && <StatCard label="Active branches" value={n(data.branches)} />}
           {data.teachers !== undefined && <StatCard label="Teachers" value={n(data.teachers)} />}

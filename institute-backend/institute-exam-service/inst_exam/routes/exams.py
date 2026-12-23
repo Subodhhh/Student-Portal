@@ -11,6 +11,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.util import identity_key
 
@@ -30,10 +31,12 @@ from institute_common.models.papers import Paper, PaperVersion
 from institute_common.util import need_reason, paginate
 from institute_common.util import Strict
 from institute_common.schemas.common import Page
-from institute_common.core.roles import Role
+from institute_common.billing_rules import paused_student_ids
+from institute_common.core.roles import GLOBAL_ROLES, Role
 from inst_exam.services import exam_generation as gen
 from inst_exam.services.names import names
-from inst_exam.services import assignment_sync, teacher_scope, unified
+from inst_exam.services import assignment_sync, outbox, teacher_scope, unified
+from inst_exam.services.student_notifications import enqueue as enqueue_student_notification, fmt_ist
 from institute_common.clients.attempt_client import AttemptClient, get_attempt_client
 from institute_common.internal_http import InternalServiceError
 from institute_common.clients.result_client import ResultClient, ResultServiceError, get_result_client
@@ -174,6 +177,7 @@ class PreviewOut(BaseModel):
     # Students the plan's Class kept out: no Class set on their enrollment / a different Class
     excluded_no_class: int = 0
     excluded_other_class: int = 0
+    excluded_not_renewed: int = 0
 
 
 class JobOut(BaseModel):
@@ -226,6 +230,11 @@ class AssignmentOut(BaseModel):
 
 class CancelIn(Strict):
     reason: str
+
+
+class AddStudentIn(Strict):
+    student_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,20}$")
+    reason: str = Field(max_length=1000)
 
 
 def _plan(db: Session, plan_id: UUID) -> ExamPlan:
@@ -416,7 +425,8 @@ def audience_preview(branch_id: UUID, body: AudiencePreviewIn, p: Principal = De
     got = {r[0] for r in rows}
     return PreviewOut(eligible_count=len(rows), sample_student_ids=[r[0] for r in rows[:10]], not_eligible_student_ids=missing[:100],
                       excluded_no_class=len(report.get("excluded_no_class", set()) - got),
-                      excluded_other_class=len(report.get("excluded_other_class", set()) - got))
+                      excluded_other_class=len(report.get("excluded_other_class", set()) - got),
+                      excluded_not_renewed=len(report.get("excluded_not_renewed", set()) - got))
 
 
 @router.put("/exam-plans/{plan_id}/audience", response_model=PlanOut)
@@ -935,6 +945,63 @@ def cancel_exam(exam_id: UUID, body: CancelIn, p: Principal = Depends(get_princi
     audit.record(db, "exam.cancel", "SUCCESS", actor=p.staff_id, target_type="exam", target_id=exam_id,
                  provider_id=e.provider_id, branch_id=e.branch_id, reason=reason, ip=p.ip)
     return _exam_out(db, e)
+
+
+@router.post("/exams/{exam_id}/students", status_code=201)
+def add_student_to_exam(exam_id: UUID, body: AddStudentIn, p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+    """The INSTITUTE decides to let a student (typically one renewed late) take an already published exam. Provider and Branch
+    Admins only: platform staff and teachers cannot. Class and subject filters are not applied, the admin chose the student."""
+    e = _exam(db, exam_id)
+    platform = tuple(GLOBAL_ROLES)
+
+    def allowed(branch_id) -> bool:
+        return p.can("exam.generate", provider_id=e.provider_id, branch_id=branch_id, exclude_roles=platform)
+
+    if not allowed(e.branch_id):
+        audit.record(db, "authz.denied", "DENIED", actor=p.staff_id, ip=p.ip, details={"permission": "exam.add_student", "exam_id": str(exam_id)})
+        raise api_error(403, "FORBIDDEN", "Only the institute's own admins can add a student to a test.")
+    reason = need_reason(body.reason)
+    if unified.is_unified_exam(db, exam_id):
+        raise api_error(409, "NOT_SUPPORTED", "Students cannot be added to a Global Test.")
+    ev = db.scalar(select(ExamVersion).where(ExamVersion.exam_id == exam_id).order_by(ExamVersion.version_no.desc()).limit(1))
+    if e.status != "PUBLISHED" or ev is None or ev.end_at <= utcnow():
+        raise api_error(409, "EXAM_CLOSED", "Students can only be added to a published test that has not ended.")
+    # the student must be actively enrolled here, in a branch this admin manages
+    mine = [x for x in db.scalars(select(Enrollment).where(Enrollment.student_id == body.student_id, Enrollment.status == "ACTIVE",
+                                                           Enrollment.provider_id == e.provider_id).order_by(Enrollment.enrolled_at))
+            if allowed(x.branch_id)]
+    if not mine:
+        raise api_error(404, "NOT_ENROLLED", "No active enrollment of this student in your institute or branch.")
+    enrollment = next((x for x in mine if x.branch_id == e.branch_id), mine[0])
+    if paused_student_ids(db, e.provider_id, [body.student_id]):
+        raise api_error(409, "NOT_RENEWED", "This student is not renewed. Renew them first.")
+    holding = select(StudentExamAssignment.assignment_id).where(StudentExamAssignment.exam_version_id == ev.exam_version_id,
+                                                                StudentExamAssignment.student_id == body.student_id)
+    if db.scalar(holding):
+        raise api_error(409, "ALREADY_ASSIGNED", "This student already has this test.")
+    delivered = db.scalar(select(ExamOutbox.status).where(ExamOutbox.exam_version_id == ev.exam_version_id, ExamOutbox.operation == "PUBLISH"))
+    if delivered != "SENT":
+        raise api_error(409, "NOT_DELIVERED_YET", "This test has not reached the Student portal yet. Try again in a few minutes.")
+    # The Student portal first: if it fails nothing is recorded here, and trying again is harmless.
+    try:
+        outbox.get_publisher().add_student(str(ev.exam_version_id), body.student_id)
+    except (outbox.PermanentPublishError, outbox.TransientPublishError) as exc:
+        raise api_error(502, "STUDENT_PORTAL_UNAVAILABLE", f"The student was not added: {exc}.")
+    db.add(StudentExamAssignment(exam_id=exam_id, exam_version_id=ev.exam_version_id, student_id=body.student_id,
+                                 enrollment_id=enrollment.enrollment_id))
+    enqueue_student_notification(
+        db, dedupe_key=f"exam-added:{ev.exam_version_id}:{body.student_id}", event_type="TEST_SCHEDULED", title=f"New test scheduled: {e.name}",
+        message=f"You can start it from {fmt_ist(ev.start_at)} until {fmt_ist(ev.end_at)}. Once started you have {ev.duration_minutes} minutes.",
+        student_ids=[body.student_id], provider_id=e.provider_id, branch_id=e.branch_id,
+        details={"exam_version_id": str(ev.exam_version_id), "test_id": str(ev.exam_version_id)})
+    try:
+        db.commit()
+    except IntegrityError:                                   # two clicks at once
+        db.rollback()
+        raise api_error(409, "ALREADY_ASSIGNED", "This student already has this test.")
+    audit.record(db, "exam.add_student", "SUCCESS", actor=p.staff_id, target_type="exam", target_id=exam_id, provider_id=e.provider_id,
+                 branch_id=e.branch_id, reason=reason, ip=p.ip, details={"student_id": body.student_id})
+    return {"student_id": body.student_id}
 
 
 @router.get("/exams/{exam_id}/assignments", response_model=Page[AssignmentOut])

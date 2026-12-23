@@ -35,7 +35,8 @@ OWNED: dict[str, frozenset[str]] = {
                        "test_series", "global_test_subjects", "global_test_occurrences", "global_paper_submissions",
                        "global_test_students", "global_test_student_subjects", "global_test_student_subject_papers"}),
     "operations": frozenset({"institute_notifications", "support_tickets", "support_ticket_messages", "subscription_plans", "provider_subscriptions",
-                             "invoices", "payment_records", "billing_adjustments", "institute_settings"}),
+                             "invoices", "payment_records", "billing_adjustments", "institute_settings",
+                             "student_billing_records", "renewal_requests", "payment_attempts", "refund_requests"}),
 }
 SPOOL_PREFIX = "inst_"          # per-service audit spool tables: inst_<service>_audit_spool (owned by that service)
 STUDENT_CHAIN_TABLES = frozenset({"providers", "branches", "batches", "enrollments", "enrollment_batches", "students"})

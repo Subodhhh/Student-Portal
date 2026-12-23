@@ -14,6 +14,7 @@ class Mail:
     to: str
     subject: str
     body: str
+    attachments: tuple[tuple[str, bytes, str], ...] = ()     # (file name, content, "type/subtype")
 
 
 class EmailSender(Protocol):
@@ -33,6 +34,9 @@ class SmtpEmailSender:
         msg = EmailMessage()
         msg["From"], msg["To"], msg["Subject"] = settings.email_from, mail.to, mail.subject
         msg.set_content(mail.body)
+        for name, content, mime in mail.attachments:
+            maintype, subtype = mime.split("/", 1)
+            msg.add_attachment(content, maintype=maintype, subtype=subtype, filename=name)
         with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=10) as smtp:
             smtp.starttls()
             if settings.smtp_username:

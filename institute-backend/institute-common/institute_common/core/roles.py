@@ -59,6 +59,11 @@ _ALL = {
     "result.read", "result.correct", "result.correct.own",
     "analytics.read", "notification.manage", "notification.read",
     "support.manage", "billing.read", "billing.routine", "billing.refund", "billing.adjust",
+    "billing.pay",              # pay an invoice online
+    "billing.refund_request",   # ask for a refund (billing.refund approves it)
+    "billing.renewal_request",  # an institute asks to continue students
+    "billing.renewal_confirm",  # platform staff confirm that request
+    "billing.overview",         # billing of ALL institutes on one screen
     "settings.platform", "settings.provider", "settings.branch", "audit.read",
 }
 
@@ -66,6 +71,7 @@ ROLE_PERMISSIONS: dict[Role, set[str]] = {
     Role.SUPER_ADMIN: set(_ALL),
     Role.ADMIN: _ALL - {
         "result.correct", "result.correct.own", "billing.refund", "billing.adjust",
+        "billing.pay", "billing.renewal_request", "billing.overview",
         "settings.platform",
     },
     Role.PROVIDER_ADMIN: {
@@ -80,7 +86,8 @@ ROLE_PERMISSIONS: dict[Role, set[str]] = {
         "paper.override_status",     # of the provider's own papers only (Principal.can matches the provider); never a platform paper
         "examplan.manage", "test.create", "exam.read", "exam.generate", "exam.schedule", "exam.publish",
         "result.read", "result.correct.own", "analytics.read", "notification.manage", "notification.read",
-        "support.manage", "billing.read", "settings.provider", "settings.branch", "audit.read",
+        "support.manage", "billing.read", "billing.pay", "billing.renewal_request",
+        "settings.provider", "settings.branch", "audit.read",
     },
     Role.BRANCH_ADMIN: {
         "provider.read", "branch.read", "branch.update",
@@ -94,6 +101,7 @@ ROLE_PERMISSIONS: dict[Role, set[str]] = {
         "exam.read", "exam.generate", "exam.schedule", "exam.publish",
         "result.read", "result.correct.own", "analytics.read", "notification.manage", "notification.read",
         "support.manage", "settings.branch",
+        "billing.read",     # read only, see services/money.may_read_billing
     },
     Role.TEACHER: {
         "provider.read", "branch.read", "student.read",

@@ -19,7 +19,9 @@ VERBS = re.compile(r"""["'](GET|POST|PUT|PATCH|DELETE)["']""")
 DYNAMIC = {("components/staff.tsx", "confirm.kind"): ["deactivate", "reactivate"],   # "remove" uses its own DELETE call
            ("components/globalTests.tsx", "confirm.kind"): ["publish", "withdraw"],
            ("pages/GlobalTestsPage.tsx", "kind"): ["approve", "reject", "withdraw"],
-           ("pages/GlobalTestsPage.tsx", "change"): ["publish", "withdraw"]}
+           ("pages/GlobalTestsPage.tsx", "change"): ["publish", "withdraw"],
+           ("pages/billing/Refunds.tsx", "action"): ["approve", "reject", "manual-complete"],
+           ("pages/billing/Renewals.tsx", "action"): ["confirm", "reject"]}
 
 
 def _interpolations(path: str, src: str = "") -> list[str]:

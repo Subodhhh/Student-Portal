@@ -20,7 +20,7 @@ type PV = { paper_version_id: string; version_no: number; status: string; questi
 type PaperRow = { paper_id: string; scope: string; subject_id: string; title: string; latest_version: PV | null };
 type DirStudent = { student_id: string; name: string | null };
 type Audience = { audience_type: "BATCHES" | "BRANCH" | "INSTITUTE" | "STUDENTS"; batch_ids: string[]; student_ids: string[] };
-type Preview = { eligible_count: number; sample_student_ids: string[]; not_eligible_student_ids: string[] };
+type Preview = { eligible_count: number; sample_student_ids: string[]; not_eligible_student_ids: string[]; excluded_not_renewed?: number };
 type Plan = { plan_id: string; name: string; status: string };
 type Job = { job_id: string; status: string; exam_id: string | null; error: string | null };
 // total_marks null: the paper's questions have no marks of their own (the test's marking decides them)
@@ -435,6 +435,7 @@ function AudienceStep({ providerId, branchId, branchName, audience, onChange, al
         {preview.loading ? <Spinner label="Checking eligible students" /> : preview.error ? <Alert kind="error">{preview.error}</Alert> : preview.data && (
           <>
             <strong>{preview.data.eligible_count}</strong> student(s) are eligible right now. The final list is resolved again when the exam is generated, from current enrollments; nobody is assigned twice.
+            {!!preview.data.excluded_not_renewed && <Alert kind="warn">{preview.data.excluded_not_renewed} student(s) are left out because they are not renewed.</Alert>}
             {preview.data.not_eligible_student_ids.length > 0 && <Alert kind="warn">Not actively enrolled with this provider: {preview.data.not_eligible_student_ids.join(", ")}</Alert>}
           </>
         )}

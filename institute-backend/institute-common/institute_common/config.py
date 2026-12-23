@@ -42,6 +42,12 @@ class Settings(BaseSettings):
     smtp_username: str = ""
     smtp_password: str = ""
 
+    # Online payments (Razorpay). Empty = online payment switched off. Never commit real values.
+    razorpay_key_id: str = ""
+    razorpay_key_secret: str = ""
+    razorpay_webhook_secret: str = ""          # a DIFFERENT secret from the key secret; two comma-separated while rotating
+    payments_live: bool = False                # a live key (real money) is refused unless this is true
+
     # Inbound: keys that peer Institute services may present on /internal/v1 (comma-separated, two during rotation; empty = 404).
     internal_api_keys: str = ""
     # Outbound: one URL + key per peer Institute service. Keys never reach the browser.
@@ -159,6 +165,8 @@ class Settings(BaseSettings):
             raise ValueError("SESSION_COOKIE_SAMESITE must be strict, lax or none")
         if self.session_cookie_samesite.lower() == "none" and not self.session_cookie_secure:
             raise ValueError("SameSite=None requires secure cookies")
+        if self.razorpay_key_id.startswith("rzp_live_") and not self.payments_live:
+            raise ValueError("A live Razorpay key is configured: set PAYMENTS_LIVE=true only on the real production system")
         if "*" in self.origins:
             raise ValueError("CORS_ORIGINS must be an explicit allowlist (no wildcard)")
         if self.app_env in {"qa", "prod"}:

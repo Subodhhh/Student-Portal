@@ -34,6 +34,9 @@ def check(name, ok, detail=""):
 
 s, _, _ = call("GET", "/student/auth/me", key=None); check("no edge key -> 404", s == 404, s)
 s, _, _ = call("GET", "/student/auth/me", key="x" * 64); check("wrong edge key -> 404", s == 404, s)
+s, _, _ = call("POST", "/institute/api/v1/payments/razorpay/webhook", key=None, body=b"{}")
+check("Razorpay webhook needs no edge key, only a valid signature (400, or 503 when payments are off)", s in (400, 503), s)
+s, _, _ = call("GET", "/institute/api/v1/payments/razorpay/webhook", key=None); check("webhook GET without edge key -> 404", s == 404, s)
 s, h, _ = call("GET", "/student/auth/me"); check("Student auth reachable (401 without a session)", s == 401, s)
 check("no backend Server header leaks", "uvicorn" not in str(h).lower(), h.get("server"))
 s, _, _ = call("GET", "/institute/api/v1/auth/me"); check("Institute API reachable through the gateway (401)", s == 401, s)

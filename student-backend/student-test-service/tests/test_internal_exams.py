@@ -217,3 +217,30 @@ def test_typeset_question_text_is_stored_exactly_as_delivered(env):
     with Session() as db:
         q = db.scalars(select(question_models.Question).where(question_models.Question.test_id == uuid.UUID(body["exam_version_id"]))).one()
         assert q.question_text == text and (q.option_a, q.option_b, q.option_c, q.option_d) == tuple(options.values())
+
+
+def test_a_late_student_can_be_added_once_to_an_open_test(env):
+    c, Session = env
+    body = payload()
+    assert c.post("/internal/v1/exams", json=body, headers=H).status_code == 201
+    url = f"/internal/v1/tests/{body['exam_version_id']}/students"
+    assert c.post(url, json={"student_id": "STU000009"}).status_code == 401                 # service key required
+    assert c.post(url, json={"student_id": "STU000009"}, headers=H).json() == {"status": "added"}
+    assert c.post(url, json={"student_id": "STU000009"}, headers=H).json() == {"status": "already_added"}
+    with Session() as db:
+        audience = db.scalars(select(audience_models.TestAudience).where(audience_models.TestAudience.student_id == "STU000009")).all()
+        assert len(audience) == 1
+    assert c.post(f"/internal/v1/tests/{uuid.uuid4()}/students", json={"student_id": "STU000009"}, headers=H).status_code == 404
+
+
+def test_no_late_student_on_a_cancelled_or_ended_test(env):
+    c, _ = env
+    body = payload()
+    c.post("/internal/v1/exams", json=body, headers=H)
+    c.post("/internal/v1/exams", json={**body, "operation": "CANCEL"}, headers=H)
+    ended = datetime.now(timezone.utc) - timedelta(days=2)
+    old = payload(start_at=ended.isoformat(), end_at=(ended + timedelta(hours=1)).isoformat())
+    c.post("/internal/v1/exams", json=old, headers=H)
+    for test_id in (body["exam_version_id"], old["exam_version_id"]):
+        r = c.post(f"/internal/v1/tests/{test_id}/students", json={"student_id": "STU000009"}, headers=H)
+        assert r.status_code == 409 and r.json()["detail"]["code"] == "TEST_CLOSED"

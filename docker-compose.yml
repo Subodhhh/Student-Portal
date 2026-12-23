@@ -439,7 +439,7 @@ services:
     container_name: institute-operations-service
     restart: unless-stopped
     env_file: *institute_env
-    environment:
+    environment: &operations_env
       FORWARDED_ALLOW_IPS: "*"   # unpublished; only reachable via the gateway, which overwrites X-Forwarded-For
       IDENTITY_SERVICE_URL: http://institute-identity-service:8000
       IDENTITY_SERVICE_API_KEY: ${INSTITUTE_IDENTITY_KEY:-}
@@ -450,7 +450,24 @@ services:
       ENROLLMENT_SERVICE_URL: http://institute-enrollment-service:8000
       PAPER_SERVICE_URL: http://institute-paper-service:8000
       EXAM_SERVICE_URL: http://institute-exam-service:8000
+      # Billing: renewals are written by the enrollment service; student names come from the Student authentication service.
+      ENROLLMENT_SERVICE_API_KEY: ${INSTITUTE_ENROLLMENT_KEY:-}
+      STUDENT_SERVICE_URL: http://student-authentication-service:8000
+      STUDENT_SERVICE_API_KEY: ${STUDENT_AUTH_SERVICE_KEY:-}
     depends_on: [institute-identity-service]
+    networks: [student-portal-network]
+
+  institute-operations-worker:
+    # Billing: draft invoices, payment and renewal reminders, checking payments Razorpay did not report. Safe to repeat.
+    image: institute-operations-service:latest
+    container_name: institute-operations-worker
+    restart: unless-stopped
+    env_file: *institute_env
+    environment: *operations_env
+    command: ["sh", "-c", "while true; do python -m inst_operations.worker run-once; sleep 300; done"]
+    healthcheck:
+      disable: true
+    depends_on: [institute-operations-service]
     networks: [student-portal-network]
 
   institute-gateway:

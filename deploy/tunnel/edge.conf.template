@@ -21,11 +21,21 @@ map $http_x_edge_key $edge_authorized {
 }
 
 # Accept only a syntactically plain IPv4/IPv6 address from the Function; otherwise fall back to the tunnel's address.
-map $http_x_client_ip $edge_client_ip {
+# Only a request with the edge key may name the client address.
+map "$edge_authorized:$http_x_client_ip" $edge_client_ip {
     default $remote_addr;
-    "~^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$" $http_x_client_ip;
-    "~^[0-9A-Fa-f:]{2,39}$" $http_x_client_ip;
+    "~^1:(?<ip4>(?:[0-9]{1,3}\.){3}[0-9]{1,3})$" $ip4;
+    "~^1:(?<ip6>[0-9A-Fa-f:]{2,39})$" $ip6;
 }
+
+# The one route open without the edge key: Razorpay calls it and cannot send our header. The operations service
+# accepts it only with a valid HMAC signature over the body.
+map "$edge_authorized $request_method $uri" $edge_allowed {
+    default 0;
+    "~^1 " 1;
+    "0 POST /institute/api/v1/payments/razorpay/webhook" 1;
+}
+limit_req_zone $binary_remote_addr zone=razorpay_webhook:1m rate=10r/s;
 
 map "$request_method $uri" $edge_upstream {
     default "";
@@ -94,7 +104,7 @@ server {
     error_page 413 = @too_large;
     error_page 502 503 504 = @unavailable;
 
-    if ($edge_authorized = 0) {
+    if ($edge_allowed = 0) {
         return 404 '{"detail":"Not found."}';
     }
 
@@ -109,6 +119,14 @@ server {
     }
 
     # Institute requests include paper uploads (2 MB file limit in the paper service; the gateway also allows 3m).
+    location = /institute/api/v1/payments/razorpay/webhook {
+        client_max_body_size 64k;
+        limit_req zone=razorpay_webhook burst=40 nodelay;
+        limit_req_status 429;
+        rewrite ^/institute(/.*)$ $1 break;
+        proxy_pass http://institute-gateway:80;
+    }
+
     location ^~ /institute/api/v1/ {
         client_max_body_size 3m;
         if ($edge_upstream = "") {

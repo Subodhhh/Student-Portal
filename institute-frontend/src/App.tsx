@@ -17,7 +17,8 @@ import { ForgotPasswordPage, LoginPage, MfaPage, ResetPasswordPage, VerifyEmailP
 import DashboardPage from "./pages/DashboardPage";
 import { ExamDetailPage, ExamPlansPage, ExamsPage } from "./pages/ExamsPages";
 import { ResultDetailPage, ResultsPage } from "./pages/ResultsPages";
-import { AuditPage, BillingPage, NotificationsPage, SettingsPage, SupportPage } from "./pages/OpsPages";
+import BillingPage from "./pages/billing/BillingPage";
+import { AuditPage, NotificationsPage, SettingsPage, SupportPage } from "./pages/OpsPages";
 import { PaperDetailPage } from "./pages/PapersPage";
 import { PaperReadReviewPage } from "./pages/PaperReadReviewPage";
 import QuestionBankPage from "./pages/QuestionBankPage";

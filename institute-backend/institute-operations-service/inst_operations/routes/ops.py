@@ -21,7 +21,7 @@ from institute_common.models.exams import (
     StudentNotificationOutbox,
 )
 from institute_common.models.ops import (
-    BillingAdjustment, InstituteSetting, Invoice, PaymentRecord, ProviderSubscription, SubscriptionPlan,
+    BillingAdjustment, InstituteSetting, Invoice, PaymentRecord, ProviderSubscription, RenewalRequest, SubscriptionPlan,
     SupportTicket, SupportTicketMessage,
 )
 from institute_common.models.org import Batch, Branch, Enrollment, Provider
@@ -31,6 +31,10 @@ from institute_common.util import need_reason, paginate
 from institute_common.util import Strict
 from institute_common.schemas.common import Page
 from institute_common.codes import next_code
+from institute_common.billing_rules import today_ist
+from inst_operations.services import renewals
+from inst_operations.services.money import (add_payment, invoice_view, load_invoice, recompute_status,
+                                            require_billing_read)
 
 router = APIRouter(prefix="/api/v1", tags=["Operations"])
 
@@ -239,9 +243,12 @@ class PlanOut(BaseModel):
 
 
 class SubscriptionIn(Strict):
-    plan_id: UUID
+    plan_id: UUID | None = None      # not needed for a per-student price
     starts_on: date
     ends_on: date | None = None
+    # Per-student billing: give the academic year. unit_price is the price of one student (defaults to the plan's price).
+    academic_year: str | None = Field(default=None, pattern=r"^[0-9]{4}-[0-9]{4}$")
+    unit_price: Decimal | None = Field(default=None, gt=0, lt=Decimal("100000"), max_digits=12, decimal_places=2)
 
 
 class InvoiceIn(Strict):
@@ -257,39 +264,9 @@ class PaymentIn(Strict):
 
 
 class AdjustmentIn(Strict):
-    kind: str = Field(pattern="^(REFUND|CREDIT|WRITE_OFF)$")
+    kind: str = Field(pattern="^(CREDIT|WRITE_OFF)$")          # refunds: see routes/refunds.py
     amount: Decimal = Money
     reason: str
-
-
-def _invoice_view(db: Session, inv: Invoice) -> dict:
-    paid = db.scalar(select(func.coalesce(func.sum(PaymentRecord.amount), 0)).where(PaymentRecord.invoice_id == inv.invoice_id)) or Decimal(0)
-    adj = {k: (a or Decimal(0)) for k, a in db.execute(select(BillingAdjustment.kind, func.sum(BillingAdjustment.amount))
-                                                      .where(BillingAdjustment.invoice_id == inv.invoice_id).group_by(BillingAdjustment.kind))}
-    net_paid = Decimal(paid) - Decimal(adj.get("REFUND", 0))
-    balance = Decimal(inv.amount) - net_paid - Decimal(adj.get("CREDIT", 0)) - Decimal(adj.get("WRITE_OFF", 0))
-    return {"invoice_id": str(inv.invoice_id), "invoice_number": inv.invoice_number, "provider_id": str(inv.provider_id),
-            "amount": f"{inv.amount:.2f}", "currency": inv.currency, "due_on": inv.due_on.isoformat(), "status": inv.status,
-            "paid": f"{paid:.2f}", "refunded": f"{Decimal(adj.get('REFUND', 0)):.2f}", "net_paid": f"{net_paid:.2f}",
-            "credited": f"{Decimal(adj.get('CREDIT', 0)):.2f}", "written_off": f"{Decimal(adj.get('WRITE_OFF', 0)):.2f}",
-            "balance": f"{balance:.2f}"}
-
-
-def _recompute_status(db: Session, inv: Invoice) -> None:
-    v = _invoice_view(db, inv)
-    if inv.status == "VOID":
-        return
-    inv.status = "PAID" if Decimal(v["balance"]) <= 0 else ("PARTIALLY_PAID" if Decimal(v["net_paid"]) > 0 else "ISSUED")
-
-
-def _invoice(db: Session, p: Principal, invoice_id: UUID, perm: str) -> Invoice:
-    inv = db.get(Invoice, invoice_id)
-    if not inv or not (p.is_global or p.can(perm, provider_id=inv.provider_id)):
-        if inv:
-            audit.record(db, "authz.out_of_scope", "DENIED", actor=p.staff_id, target_type="invoice", target_id=invoice_id,
-                         provider_id=inv.provider_id, ip=p.ip)
-        raise api_error(404, "NOT_FOUND", "Invoice not found.")
-    return inv
 
 
 def _require_idem(key: str | None) -> str:
@@ -320,33 +297,65 @@ def list_plans(p: Principal = Depends(get_principal), db: Session = Depends(get_
     return db.scalars(select(SubscriptionPlan).where(SubscriptionPlan.status == "ACTIVE").order_by(SubscriptionPlan.price)).all()
 
 
+def _per_student_plan(db: Session) -> UUID:
+    """Every subscription points at a plan. Per-student prices live on the subscription, so they all share this one."""
+    plan = db.scalar(select(SubscriptionPlan).where(SubscriptionPlan.code == "PER_STUDENT"))
+    if not plan:
+        plan = SubscriptionPlan(code="PER_STUDENT", name="Per student, per year", price=Decimal(0), billing_period_days=365)
+        db.add(plan)
+        db.flush()
+    return plan.plan_id
+
+
 @router.post("/providers/{provider_id}/subscription", status_code=201)
 def assign_subscription(provider_id: UUID, body: SubscriptionIn, p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
     if not p.is_global:
         p.require(db, "billing.routine")
-    if not db.get(Provider, provider_id) or not db.get(SubscriptionPlan, body.plan_id):
+    if not db.get(Provider, provider_id) or (body.plan_id and not db.get(SubscriptionPlan, body.plan_id)):
         raise api_error(404, "NOT_FOUND", "Provider or plan not found.")
+    if not body.plan_id and (body.academic_year is None or body.unit_price is None):
+        raise api_error(422, "PLAN_REQUIRED", "Give a plan, or an academic year with the price of one student.")
     if body.ends_on and body.ends_on < body.starts_on:
         raise api_error(422, "INVALID_DATES", "ends_on must not precede starts_on.")
-    for old in db.scalars(select(ProviderSubscription).where(ProviderSubscription.provider_id == provider_id, ProviderSubscription.status == "ACTIVE")):
+    per_student = body.academic_year is not None
+    if not per_student and body.unit_price is not None:
+        raise api_error(422, "YEAR_REQUIRED", "A per-student price needs its academic year.")
+    price = None
+    if per_student:
+        if not (p.is_global and p.has_perm("billing.adjust")):              # only Super Admin sets what a student costs
+            p.require(db, "billing.adjust")
+        price = body.unit_price or db.get(SubscriptionPlan, body.plan_id).price
+        if int(body.academic_year[5:]) != int(body.academic_year[:4]) + 1 or price <= 0:
+            raise api_error(422, "INVALID_SUBSCRIPTION", "Give a real academic year and a price above zero.")
+    # Replace only the same kind for the same year: next year's rate can be set while this year's is running.
+    same_year = ProviderSubscription.academic_year == body.academic_year if per_student else ProviderSubscription.academic_year.is_(None)
+    for old in db.scalars(select(ProviderSubscription).where(ProviderSubscription.provider_id == provider_id,
+                                                             ProviderSubscription.status == "ACTIVE", same_year)):
         old.status = "ENDED"
-    s = ProviderSubscription(provider_id=provider_id, plan_id=body.plan_id, starts_on=body.starts_on, ends_on=body.ends_on, created_by=p.staff_id)
+    plan_id = body.plan_id or _per_student_plan(db)
+    s = ProviderSubscription(provider_id=provider_id, plan_id=plan_id, starts_on=body.starts_on, ends_on=body.ends_on,
+                             created_by=p.staff_id, academic_year=body.academic_year, unit_price=price)
     db.add(s)
     db.commit()
     audit.record(db, "billing.subscription_assign", "SUCCESS", actor=p.staff_id, target_type="subscription", target_id=s.subscription_id,
-                 provider_id=provider_id, ip=p.ip)
+                 provider_id=provider_id, ip=p.ip,
+                 details={"academic_year": body.academic_year, "unit_price": str(price) if price else None})
     return {"subscription_id": str(s.subscription_id)}
 
 
 @router.get("/providers/{provider_id}/subscription")
 def get_subscription(provider_id: UUID, p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
-    p.require(db, "billing.read", provider_id=provider_id)
-    s = db.scalar(select(ProviderSubscription).where(ProviderSubscription.provider_id == provider_id, ProviderSubscription.status == "ACTIVE"))
-    if not s:
-        return {"subscription": None}
-    plan = db.get(SubscriptionPlan, s.plan_id)
-    return {"subscription": {"plan": plan.name, "code": plan.code, "price": f"{plan.price:.2f}", "starts_on": s.starts_on.isoformat(),
-                             "ends_on": s.ends_on.isoformat() if s.ends_on else None}}
+    require_billing_read(db, p, provider_id)
+    active = db.scalars(select(ProviderSubscription).where(ProviderSubscription.provider_id == provider_id,
+                                                           ProviderSubscription.status == "ACTIVE")).all()
+    flat = next((x for x in active if x.academic_year is None), None)
+    yearly = sorted((x for x in active if x.academic_year), key=lambda x: x.academic_year, reverse=True)
+    out = None
+    if flat:
+        plan = db.get(SubscriptionPlan, flat.plan_id)
+        out = {"plan": plan.name, "code": plan.code, "price": f"{plan.price:.2f}", "starts_on": flat.starts_on.isoformat(),
+               "ends_on": flat.ends_on.isoformat() if flat.ends_on else None}
+    return {"subscription": out, "per_student": [{"academic_year": x.academic_year, "unit_price": f"{x.unit_price:.2f}"} for x in yearly]}
 
 
 @router.post("/providers/{provider_id}/invoices", status_code=201)
@@ -368,22 +377,25 @@ def create_invoice(provider_id: UUID, body: InvoiceIn, p: Principal = Depends(ge
         raise api_error(503, "NUMBER_ALLOCATION_FAILED", "Please retry.")
     audit.record(db, "billing.invoice_create", "SUCCESS", actor=p.staff_id, target_type="invoice", target_id=inv.invoice_id,
                  provider_id=provider_id, ip=p.ip, details={"amount": str(body.amount)})
-    return _invoice_view(db, inv)
+    return invoice_view(db, inv)
 
 
 @router.get("/providers/{provider_id}/invoices")
 def list_invoices(provider_id: UUID, page: int = 1, page_size: int = 25, p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
-    p.require(db, "billing.read", provider_id=provider_id)
-    res = paginate(db, select(Invoice).where(Invoice.provider_id == provider_id).order_by(Invoice.created_at.desc()), page, page_size)
-    res["items"] = [_invoice_view(db, i) for i in res["items"]]
+    require_billing_read(db, p, provider_id)
+    query = select(Invoice).where(Invoice.provider_id == provider_id)
+    if not p.is_global:
+        query = query.where(Invoice.status != "DRAFT")
+    res = paginate(db, query.order_by(Invoice.created_at.desc()), page, page_size)
+    res["items"] = [invoice_view(db, i) for i in res["items"]]
     return res
 
 
 @router.get("/invoices/{invoice_id}")
 def get_invoice(invoice_id: UUID, p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
-    inv = _invoice(db, p, invoice_id, "billing.read")
-    view = _invoice_view(db, inv)
-    view["payments"] = [{"amount": f"{x.amount:.2f}", "method": x.method, "reference": x.external_reference, "at": x.created_at.isoformat()}
+    inv = load_invoice(db, p, invoice_id, "billing.read")
+    view = invoice_view(db, inv)
+    view["payments"] = [{"payment_id": str(x.payment_id), "amount": f"{x.amount:.2f}", "method": x.method, "reference": x.external_reference, "at": x.created_at.isoformat()}
                         for x in db.scalars(select(PaymentRecord).where(PaymentRecord.invoice_id == invoice_id).order_by(PaymentRecord.created_at))]
     view["adjustments"] = [{"kind": x.kind, "amount": f"{x.amount:.2f}", "reason": x.reason, "at": x.created_at.isoformat()}
                            for x in db.scalars(select(BillingAdjustment).where(BillingAdjustment.invoice_id == invoice_id).order_by(BillingAdjustment.created_at))]
@@ -398,36 +410,32 @@ def record_payment(invoice_id: UUID, body: PaymentIn, idempotency_key: str | Non
     key = _require_idem(idempotency_key)
     if not (p.is_global and p.has_perm("billing.routine")):
         p.require(db, "billing.routine")
-    inv = _invoice(db, p, invoice_id, "billing.routine")
+    inv = load_invoice(db, p, invoice_id, "billing.routine")
+    if key.startswith(("rzp:", "refund:")):                   # reserved for the gateway
+        raise api_error(422, "IDEMPOTENCY_KEY_REQUIRED", "Choose another Idempotency-Key.")
+    db.refresh(inv, with_for_update=True)                       # two payments at once are checked one after the other
     prior = db.scalar(select(PaymentRecord).where(PaymentRecord.idempotency_key == key))
     if prior:
         if prior.invoice_id != invoice_id or prior.amount != body.amount:
             raise api_error(409, "IDEMPOTENCY_CONFLICT", "That key was used for a different payment.")
-        return _invoice_view(db, inv)                           # replay: recorded once
-    v = _invoice_view(db, inv)
-    if inv.status == "VOID" or body.amount > Decimal(v["balance"]):
-        raise api_error(409, "INVALID_PAYMENT", "Payment exceeds the outstanding balance or the invoice is void.")
-    db.add(PaymentRecord(invoice_id=invoice_id, idempotency_key=key, amount=body.amount, method=body.method,
-                         external_reference=body.external_reference, recorded_by=p.staff_id))
-    try:
-        db.flush()
-    except IntegrityError:
-        db.rollback()
-        return _invoice_view(db, _invoice(db, p, invoice_id, "billing.routine"))
-    _recompute_status(db, inv)
-    db.commit()
+        return invoice_view(db, inv)                           # replay: recorded once
+    v = invoice_view(db, inv)
+    if inv.status in ("VOID", "DRAFT") or body.amount > Decimal(v["balance"]):
+        raise api_error(409, "INVALID_PAYMENT", "Payment exceeds the outstanding balance or the invoice is void or not yet issued.")
+    if not add_payment(db, inv, amount=body.amount, method=body.method, reference=body.external_reference, key=key, actor=p.staff_id):
+        return invoice_view(db, load_invoice(db, p, invoice_id, "billing.routine"))
     audit.record(db, "billing.payment_record", "SUCCESS", actor=p.staff_id, target_type="invoice", target_id=invoice_id,
                  provider_id=inv.provider_id, ip=p.ip, details={"amount": str(body.amount), "method": body.method})
-    return _invoice_view(db, inv)
+    return invoice_view(db, inv)
 
 
 @router.post("/invoices/{invoice_id}/adjustments", status_code=201)
 def create_adjustment(invoice_id: UUID, body: AdjustmentIn, idempotency_key: str | None = Header(default=None),
                       p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
-    """Refunds and exceptional adjustments: Super Admin only; reason, actor and amount are permanent."""
+    """Credits and write-offs: Super Admin only; reason, actor and amount are permanent."""
     key = _require_idem(idempotency_key)
-    perm = "billing.refund" if body.kind == "REFUND" else "billing.adjust"
-    inv = db.get(Invoice, invoice_id)
+    perm = "billing.adjust"
+    inv = db.get(Invoice, invoice_id, with_for_update=True)
     if not inv:
         raise api_error(404, "NOT_FOUND", "Invoice not found.")
     p.require(db, perm, provider_id=inv.provider_id)
@@ -436,18 +444,16 @@ def create_adjustment(invoice_id: UUID, body: AdjustmentIn, idempotency_key: str
     if prior:
         if prior.invoice_id != invoice_id or prior.amount != body.amount or prior.kind != body.kind:
             raise api_error(409, "IDEMPOTENCY_CONFLICT", "That key was used for a different adjustment.")
-        return _invoice_view(db, inv)
-    v = _invoice_view(db, inv)
-    limit = Decimal(v["net_paid"]) if body.kind == "REFUND" else Decimal(v["balance"])
-    if body.amount > limit:
-        raise api_error(409, "INVALID_ADJUSTMENT", "Amount exceeds what can be " + ("refunded." if body.kind == "REFUND" else "adjusted."))
+        return invoice_view(db, inv)
+    if inv.status in ("VOID", "DRAFT") or body.amount > Decimal(invoice_view(db, inv)["balance"]):
+        raise api_error(409, "INVALID_ADJUSTMENT", "Amount exceeds what can be adjusted.")
     db.add(BillingAdjustment(invoice_id=invoice_id, idempotency_key=key, kind=body.kind, amount=body.amount, reason=reason, actor_staff_id=p.staff_id))
     db.flush()
-    _recompute_status(db, inv)
+    recompute_status(db, inv)
     db.commit()
     audit.record(db, f"billing.{body.kind.lower()}", "SUCCESS", actor=p.staff_id, target_type="invoice", target_id=invoice_id,
                  provider_id=inv.provider_id, reason=reason, ip=p.ip, details={"amount": str(body.amount)})
-    return _invoice_view(db, inv)
+    return invoice_view(db, inv)
 
 
 # ------------------------------------------------------------------ settings
@@ -696,6 +702,8 @@ def dashboard(p: Principal = Depends(get_principal), db: Session = Depends(get_d
             "unfinished_corrections": counts.add(select(ResultCorrection).where(ResultCorrection.status != "APPLIED")),
         }
         out["unpaid_invoices"] = counts.add(select(Invoice).where(Invoice.status.in_(("ISSUED", "PARTIALLY_PAID"))))
+        if p.has_perm("billing.renewal_confirm"):
+            out["renewal_requests_pending"] = counts.add(select(RenewalRequest).where(RenewalRequest.status == "PENDING"))
         out.update(_platform_overview(db, now, counts))
     elif role == Role.PROVIDER_ADMIN:
         provs = {a.provider_id for a in p.assignments if Role(a.role) == Role.PROVIDER_ADMIN}
@@ -718,4 +726,19 @@ def dashboard(p: Principal = Depends(get_principal), db: Session = Depends(get_d
         out["teaching"] = [{"subject": s.name, "branch_id": str(t.branch_id), "batch_id": str(t.batch_id) if t.batch_id else None}
                            for t in p.teaching for s in subjects if s.subject_id == t.subject_id]
         out["my_papers"] = counts.add(select(Paper).where(Paper.created_by == p.staff_id))
-    return counts.resolve(out)
+    out = counts.resolve(out)
+    if role in (Role.PROVIDER_ADMIN, Role.BRANCH_ADMIN):
+        out["renewal"] = _renewal_banner(db, p, role)
+    return out
+
+
+def _renewal_banner(db: Session, p: Principal, role: Role) -> list[dict]:
+    """"Do you want to continue these students next year?" One entry per institute and ending year; no end date."""
+    banner = []
+    for provider_id in {a.provider_id for a in p.assignments if Role(a.role) == role}:
+        branches = p.scope_branch_ids("billing.read", provider_id)           # None for the Institute Admin
+        waiting = db.scalar(select(func.count()).select_from(RenewalRequest).where(
+            RenewalRequest.provider_id == provider_id, RenewalRequest.status == "PENDING"))
+        banner += [{**year, "provider_id": str(provider_id), "has_pending_request": bool(waiting)}
+                   for year in renewals.due_years(db, provider_id, today_ist(), branches)]
+    return banner

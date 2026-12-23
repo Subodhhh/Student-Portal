@@ -17,7 +17,7 @@ DC=(docker compose -p portal-local -f docker-compose.yml -f docker-compose.local
 SERVICES=(postgres redis student-authentication-service student-profile-service student-enrollment-service student-test-service
           student-attempt-service student-result-service student-ranking-service student-notification-service
           institute-identity-service institute-organization-service institute-academics-service institute-enrollment-service
-          institute-paper-service institute-exam-service institute-exam-worker institute-operations-service institute-gateway
+          institute-paper-service institute-exam-service institute-exam-worker institute-operations-service institute-operations-worker institute-gateway
           institute-portal-frontend student-portal-frontend)
 
 init() {

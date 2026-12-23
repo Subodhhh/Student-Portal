@@ -253,7 +253,9 @@ def class_note(report: dict, rows) -> str:
     got = {r[0] for r in rows}
     none, other = len(report.get("excluded_no_class", set()) - got), len(report.get("excluded_other_class", set()) - got)
     parts = ([f"{none} without a Class on their enrollment"] if none else []) + ([f"{other} in a different Class"] if other else [])
-    return f" The test's Class excluded {' and '.join(parts)}." if parts else ""
+    note = f" The test's Class excluded {' and '.join(parts)}." if parts else ""
+    paused = len(report.get("excluded_not_renewed", set()) - got)
+    return note + (f" {paused} left out because they are not renewed." if paused else "")
 
 
 def _names(sc: StudentClient, ids: list[str]) -> dict:

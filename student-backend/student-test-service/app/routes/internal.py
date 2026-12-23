@@ -376,6 +376,32 @@ def receive_exam(body: ExamIn, db: Session = Depends(get_db)):
     return {"status": "published", "questions": len(body.questions), "students": len(set(body.student_ids))}
 
 
+class LateStudentIn(BaseModel):
+    student_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,20}$")
+
+
+@router.post("/tests/{test_id}/students")
+def add_student(test_id: uuid.UUID, body: LateStudentIn, db: Session = Depends(get_db)):
+    """Lets one more student take an already delivered test (the institute renewed them after it was published). Only the
+    audience row is added; the test and its questions stay as delivered. Idempotent. Not for Global Tests or paper choice, whose
+    per-student papers were fixed when they were delivered."""
+    test = db.get(test_models.Test, test_id)
+    if not test:
+        raise HTTPException(status_code=404, detail="Test not found")
+    if test.global_occurrence_id or paper_eligibility.has_paper_choice(test.sections):
+        raise HTTPException(status_code=409, detail={"code": "NOT_SUPPORTED"})
+    if test.status != "ACTIVE" or test.end_at <= _to_session_naive(db, datetime.now(timezone.utc)):
+        raise HTTPException(status_code=409, detail={"code": "TEST_CLOSED"})
+    A = audience_models.TestAudience
+    if db.scalar(select(A.test_audience_id).where(A.test_id == test_id, A.student_id == body.student_id,
+                                                  A.audience_type == audience_models.AudienceType.STUDENT).limit(1)):
+        return {"status": "already_added"}
+    db.add(A(test_id=test_id, audience_type=audience_models.AudienceType.STUDENT, student_id=body.student_id,
+             provider_id=test.provider_id, branch_id=test.branch_id))
+    db.commit()
+    return {"status": "added"}
+
+
 @router.get("/tests/{test_id}/eligibility/{student_id}")
 def student_eligibility(test_id: uuid.UUID, student_id: str, db: Session = Depends(get_db)):
     """A student's frozen eligibility for a test (authoritative, never changes after delivery). paper_selection is false for every

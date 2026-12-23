@@ -39,7 +39,7 @@ def test_teacher_cannot_administer():
 def test_branch_admin_cannot_approve_transfers_or_touch_billing():
     perms = ROLE_PERMISSIONS[Role.BRANCH_ADMIN]
     assert "enrollment.transfer_approve" not in perms and "enrollment.transfer_request" in perms
-    assert not any(p.startswith("billing.") for p in perms) and "settings.platform" not in perms
+    assert {p for p in perms if p.startswith("billing.")} == {"billing.read"} and "settings.platform" not in perms   # read only
 
 
 def test_provider_admin_has_provider_scope_powers_but_no_platform_ones():

@@ -26,21 +26,21 @@ def test_billing_flow_and_permission_split(client, world, make_staff, login):
     assert r1.status_code == r2.status_code == 201 and r2.json()["paid"] == "400.00" and r2.json()["status"] == "PARTIALLY_PAID"
     assert client.post(f"{API}/invoices/{iid}/payments", json={**pay, "amount": "999.00"}, headers=idem(h, "pay-key-0001")).status_code == 409   # same key, different body
     assert client.post(f"{API}/invoices/{iid}/payments", json={**pay, "amount": "700.00"}, headers=idem(h, "pay-key-0002")).status_code == 409   # exceeds balance
-    assert client.post(f"{API}/invoices/{iid}/payments", json={**pay, "amount": "600.00"}, headers=idem(h, "pay-key-0003")).json()["status"] == "PAID"
-    # Admin must NOT refund or adjust
-    adj = {"kind": "REFUND", "amount": "100.00", "reason": "duplicate payment"}
+    assert client.post(f"{API}/invoices/{iid}/payments", json={**pay, "amount": "500.00"}, headers=idem(h, "pay-key-0003")).json()["status"] == "PARTIALLY_PAID"
+    # Admin must NOT adjust (refunds have their own two-person flow, tests/test_billing.py)
+    adj = {"kind": "CREDIT", "amount": "100.00", "reason": "goodwill credit"}
     assert client.post(f"{API}/invoices/{iid}/adjustments", json=adj, headers=idem(h, "adj-key-0001")).status_code == 403
     assert client.post(f"{API}/invoices/{iid}/adjustments", json={**adj, "kind": "WRITE_OFF"}, headers=idem(h, "adj-key-0002")).status_code == 403
-    # Super Admin: reason mandatory, bounded by what was paid, idempotent
+    # Super Admin: reason mandatory, bounded by what is owed, idempotent
     hs = login(sa)
     assert client.post(f"{API}/invoices/{iid}/adjustments", json={**adj, "reason": ""}, headers=idem(hs, "adj-key-0003")).status_code == 422
     assert client.post(f"{API}/invoices/{iid}/adjustments", json={**adj, "amount": "5000.00"}, headers=idem(hs, "adj-key-0004")).status_code == 409
     ok = client.post(f"{API}/invoices/{iid}/adjustments", json=adj, headers=idem(hs, "adj-key-0005"))
     again = client.post(f"{API}/invoices/{iid}/adjustments", json=adj, headers=idem(hs, "adj-key-0005"))
-    assert ok.status_code == again.status_code == 201 and again.json()["refunded"] == "100.00" and again.json()["net_paid"] == "900.00"
-    assert again.json()["status"] == "PARTIALLY_PAID"
+    assert ok.status_code == again.status_code == 201 and again.json()["credited"] == "100.00" and again.json()["net_paid"] == "900.00"
+    assert again.json()["status"] == "PAID"
     detail = client.get(f"{API}/invoices/{iid}", headers=hs).json()
-    assert detail["adjustments"][0]["reason"] == "duplicate payment" and len(detail["payments"]) == 2
+    assert detail["adjustments"][0]["reason"] == "goodwill credit" and len(detail["payments"]) == 2
     # Provider admin sees only own provider's billing, read-only
     hp = login(pa)
     assert client.get(f"{API}/providers/{world['p1']}/invoices", headers=hp).status_code == 200

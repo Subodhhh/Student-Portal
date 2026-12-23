@@ -96,7 +96,7 @@ def test_students_audience_rejects_students_outside_the_provider(client, world, 
     assert r.status_code == 422 and r.json()["detail"]["student_ids"] == ["STU000006"]
     r = client.post(f"{API}/branches/{world['p1b1']}/audience-preview", json={"audience_type": "STUDENTS", "student_ids": ["STU000006"]}, headers=h)
     assert r.json() == {"eligible_count": 0, "sample_student_ids": [], "not_eligible_student_ids": ["STU000006"],
-                        "excluded_no_class": 0, "excluded_other_class": 0}
+                        "excluded_no_class": 0, "excluded_other_class": 0, "excluded_not_renewed": 0}
     assert client.post(f"{API}/branches/{world['p1b1']}/exam-plans", json=body(tc, audience_type="BRANCH", batch_ids=[str(tc["batch_a"])]),
                        headers=h).status_code == 422      # batch ids only for a BATCHES audience
     # another provider's admin cannot target this provider's branch at all

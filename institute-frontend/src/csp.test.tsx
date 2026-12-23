@@ -15,7 +15,7 @@ describe("Content-Security-Policy", () => {
   const policy = directives(contentSecurityPolicy(apiOrigins(env)));
 
   it("allows only this site's scripts and the API origins the bundle calls", () => {
-    expect(policy["script-src"]).toEqual(["'self'"]);                                   // no inline scripts, no eval
+    expect(policy["script-src"]).toEqual(["'self'", "https://checkout.razorpay.com"]);   // no inline scripts, no eval
     expect(policy["connect-src"]).toEqual(["'self'", "http://localhost:8010", "https://api.example.org"]);
     expect(policy["object-src"]).toEqual(["'none'"]);
     expect(policy["frame-ancestors"]).toEqual(["'none'"]);

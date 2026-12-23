@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import { isGlobalRole } from "../auth/roles";
 import NeedBranch from "../components/NeedBranch";
 import { Alert, Button, Card, ConfirmDialog, DataTable, EmptyState, Field, PageHeader, Pagination, SelectField, Spinner, StatCard, StatusBadge, TextAreaField } from "../components/ui";
 import { useAction, useApi } from "../hooks/useApi";
@@ -65,7 +66,11 @@ export function ExamDetailPage() {
   const exam = useApi<Exam>(`/api/v1/exams/${examId}`);
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState("");
+  const [adding, setAdding] = useState<{ student_id: string; reason: string } | null>(null);
+  const [added, setAdded] = useState("");
+  const [openedAt] = useState(() => Date.now());
   const act = useAction();
+  const { me } = useAuth();
   if (exam.loading) return <Spinner />;
   if (exam.error || !exam.data) return <Alert kind="error">{exam.error || "Not found"}</Alert>;
   const e = exam.data;
@@ -75,9 +80,13 @@ export function ExamDetailPage() {
       <PageHeader crumbs={[<Link key="exams" to="/exams">Exams</Link>, e.name]} title={e.name} subtitle={`${fmt(e.start_at)} → ${fmt(e.end_at)} · ${e.duration_minutes} min shared timer`}
         actions={<><StatusBadge status={e.status} />
           {!partial && e.status === "SCHEDULED" && can("exam.publish") && <Button busy={act.busy} onClick={() => void act.run(async () => { await api(`/api/v1/exams/${examId}/publish`, { method: "POST" }); exam.reload(); })}>Publish to students</Button>}
+          {/* only the institute's own admins; the API enforces this and the other rules */}
+          {!partial && !e.unified_global && e.status === "PUBLISHED" && !!e.end_at && new Date(e.end_at).getTime() > openedAt && can("exam.generate") && !isGlobalRole(me?.primary_role) &&
+            <Button variant="secondary" onClick={() => { setAdded(""); setAdding({ student_id: "", reason: "" }); }}>Add student</Button>}
           {!partial && e.status !== "CANCELLED" && can("exam.schedule") && <Button variant="danger" onClick={() => setCancelling(true)}>Cancel exam</Button>}
           {can("result.read") && e.status === "PUBLISHED" && <Link className="btn secondary" to={`/results/${examId}`}>Results</Link>}</>} />
       {act.error && <Alert kind="error">{act.error}</Alert>}
+      {added && <Alert kind="success">{added} can now take this test.</Alert>}
       <div className="stack">
         {partial && <Alert kind="info">One Global Test exam per student, assembled from each student's own institutes. You see only the subjects your
           institute supplied and your own students; the overall score is visible only to the student and the platform.</Alert>}
@@ -109,6 +118,18 @@ export function ExamDetailPage() {
           <DataTable rows={e.papers} rowKey={(p) => p.paper_version_id} columns={[{ header: "Paper version", render: (p) => <Link to={`/papers/${p.paper_version_id}`}>{p.paper_version_id.slice(0, 8)}</Link> }, { header: "Questions", render: (p) => p.question_count }, { header: "Source", render: (p) => (p.platform_paper ? "Platform paper" : p.source_provider_id ? `Provider ${p.source_provider_id.slice(0, 8)}` : "—") }]} />
         </Card>
       </div>
+      {adding && (
+        <ConfirmDialog title="Add a student to this test" message="Use this for a student who was renewed or joined after the test was published." busy={act.busy} onCancel={() => setAdding(null)}
+          confirmLabel="Add student" onConfirm={() => void act.run(async () => {
+            const student_id = adding.student_id.trim().toUpperCase();
+            await api(`/api/v1/exams/${examId}/students`, { method: "POST", body: { student_id, reason: adding.reason } });
+            setAdding(null); setAdded(student_id); exam.reload();
+          })}>
+          {act.error && <Alert kind="error">{act.error}</Alert>}
+          <Field label="Student ID" value={adding.student_id} onChange={(e2) => setAdding({ ...adding, student_id: e2.target.value })} placeholder="STU000001" />
+          <TextAreaField label="Reason (required)" value={adding.reason} onChange={(e2) => setAdding({ ...adding, reason: e2.target.value })} />
+        </ConfirmDialog>
+      )}
       {cancelling && (
         <ConfirmDialog title="Cancel exam" message="Students will no longer be able to start it. Attempts already submitted are kept." danger busy={act.busy} onCancel={() => setCancelling(false)}
           onConfirm={() => void act.run(async () => { await api(`/api/v1/exams/${examId}/cancel`, { method: "POST", body: { reason } }); setCancelling(false); exam.reload(); })}>

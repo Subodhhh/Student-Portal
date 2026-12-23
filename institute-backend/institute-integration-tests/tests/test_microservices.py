@@ -391,6 +391,36 @@ NEW_ROUTES = {
     ("PUT", f"{API}/bulk-imports/uploads/{{upload_id}}/parts/{{n}}"), ("POST", f"{API}/bulk-imports/uploads/{{upload_id}}/complete"),
     ("DELETE", f"{API}/bulk-imports/uploads/{{upload_id}}"),
     ("GET", f"{API}/bulk-import-templates/{{kind}}"),                               # the Excel / Word question templates
+    ("POST", f"{API}/exams/{{exam_id}}/students"),                                # institute admin adds a late-renewed student
+    # per-student subscription billing: invoices, online payment, refunds, renewals, fee records
+    ("PUT", f"{API}/billing/settings"),
+    ("GET", f"{API}/billing/settings"),
+    ("PUT", f"{API}/providers/{{provider_id}}/billing-profile"),
+    ("GET", f"{API}/providers/{{provider_id}}/billing-profile"),
+    ("PUT", f"{API}/providers/{{provider_id}}/billing-rules"),
+    ("GET", f"{API}/providers/{{provider_id}}/billing-rules"),
+    ("POST", f"{API}/providers/{{provider_id}}/billing/build-draft"),
+    ("POST", f"{API}/invoices/{{invoice_id}}/issue"),
+    ("DELETE", f"{API}/invoices/{{invoice_id}}"),
+    ("GET", f"{API}/invoices/{{invoice_id}}/pdf"),
+    ("GET", f"{API}/billing/overview"),
+    ("GET", f"{API}/providers/{{provider_id}}/billing/incomplete-enrollments"),
+    ("POST", f"{API}/invoices/{{invoice_id}}/pay-online"),
+    ("POST", f"{API}/payment-attempts/{{attempt_id}}/check"),
+    ("POST", f"{API}/payments/razorpay/webhook"),
+    ("POST", f"{API}/invoices/{{invoice_id}}/refund-requests"),
+    ("GET", f"{API}/refund-requests"),
+    ("POST", f"{API}/refund-requests/{{request_id}}/approve"),
+    ("POST", f"{API}/refund-requests/{{request_id}}/reject"),
+    ("POST", f"{API}/refund-requests/{{request_id}}/manual-complete"),
+    ("GET", f"{API}/providers/{{provider_id}}/renewals/due"),
+    ("GET", f"{API}/providers/{{provider_id}}/renewals/candidates"),
+    ("POST", f"{API}/providers/{{provider_id}}/renewal-requests"),
+    ("GET", f"{API}/renewal-requests"),
+    ("POST", f"{API}/renewal-requests/{{request_id}}/confirm"),
+    ("POST", f"{API}/renewal-requests/{{request_id}}/reject"),
+    ("GET", f"{API}/providers/{{provider_id}}/student-fees"),
+    ("GET", f"{API}/providers/{{provider_id}}/students/{{student_id}}/receipt.pdf"),
 }
 
 
@@ -419,7 +449,7 @@ def test_internal_routes_exist_only_where_designed(client):
     assert internal["academics"] == ["/internal/v1/teaching/retire"]
     assert internal["operations"] == ["/internal/v1/notifications"]
     assert internal["paper"] == ["/internal/v1/paper-shares", "/internal/v1/papers/copy-global"]
-    assert internal["enrollment"] == ["/internal/v1/reference-sync"]
+    assert internal["enrollment"] == ["/internal/v1/reference-sync", "/internal/v1/renewals"]
     assert all(not v for k, v in internal.items() if k not in {"identity", "academics", "operations", "paper", "enrollment"})
 
 

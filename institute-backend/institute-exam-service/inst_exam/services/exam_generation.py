@@ -27,6 +27,7 @@ from sqlalchemy import String, cast, func, literal, null, select, union_all
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from institute_common.billing_rules import paused_student_ids
 from institute_common.config import settings
 from institute_common.core import audit
 from institute_common.core import question_types as qtypes
@@ -360,6 +361,26 @@ def _snapshot(db: Session, provider_id: UUID) -> dict | None:
 
 
 def resolve_audience(db: Session, provider_id: UUID, branch_id: UUID, audience_type: str, batch_ids: list[UUID],
+                     student_ids: list[str], **rules) -> list[tuple[str, str, UUID | None]]:
+    """_match_audience() minus students who were not renewed in time (billing_rules.paused_student_ids), including students
+    listed by hand. `report["excluded_not_renewed"]`, when a report is asked for, holds who was left out."""
+    rows = _match_audience(db, provider_id, branch_id, audience_type, batch_ids, student_ids, **rules)
+    snap = _snapshot(db, provider_id)
+    if snap is None:
+        paused = paused_student_ids(db, provider_id, [row[0] for row in rows])
+    else:                       # a list page resolving many plans: read the provider's paused students once
+        if "paused" not in snap:
+            snap["paused"] = paused_student_ids(db, provider_id, None)
+        paused = snap["paused"] & {row[0] for row in rows}
+    if not paused:
+        return rows
+    report = rules.get("report")
+    if report is not None:
+        report.setdefault("excluded_not_renewed", set()).update(paused)
+    return [row for row in rows if row[0] not in paused]
+
+
+def _match_audience(db: Session, provider_id: UUID, branch_id: UUID, audience_type: str, batch_ids: list[UUID],
                      student_ids: list[str], *, branch_ids: list[UUID] = (), subject_ids=(), class_level: str | None = None,
                      report: dict | None = None, unselected_takes_batch_subjects: bool = False) -> list[tuple[str, str, UUID | None]]:
     """(student_id, enrollment_id, batch_id), one row per student. Used by generation and by the wizard's audience preview.
@@ -380,7 +401,7 @@ def resolve_audience(db: Session, provider_id: UUID, branch_id: UUID, audience_t
     if audience_type == "TARGETED":
         rows: list[tuple[str, str, UUID | None]] = []
         for b in dict.fromkeys(branch_ids):
-            rows += resolve_audience(db, provider_id, b, "BRANCH", [], [], subject_ids=subject_ids, class_level=class_level, report=report,
+            rows += _match_audience(db, provider_id, b, "BRANCH", [], [], subject_ids=subject_ids, class_level=class_level, report=report,
                                      unselected_takes_batch_subjects=unselected_takes_batch_subjects)
         by_branch: dict[UUID, list[UUID]] = {}
         snap = _snapshot(db, provider_id)
@@ -389,9 +410,9 @@ def resolve_audience(db: Session, provider_id: UUID, branch_id: UUID, audience_t
         for bid, br in pairs:
             by_branch.setdefault(br, []).append(bid)
         for br, bids in by_branch.items():
-            rows += resolve_audience(db, provider_id, br, "BATCHES", bids, [], subject_ids=subject_ids, class_level=class_level, report=report,
+            rows += _match_audience(db, provider_id, br, "BATCHES", bids, [], subject_ids=subject_ids, class_level=class_level, report=report,
                                      unselected_takes_batch_subjects=unselected_takes_batch_subjects)
-        rows += resolve_audience(db, provider_id, branch_id, "STUDENTS", [], list(student_ids))
+        rows += _match_audience(db, provider_id, branch_id, "STUDENTS", [], list(student_ids))
         seen: set[str] = set()
         unique = []
         for row in rows:

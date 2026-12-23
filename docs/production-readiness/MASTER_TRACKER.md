@@ -85,3 +85,8 @@ Status: [ ] todo · [~] in progress · [x] done (verified) · [!] blocked
 * 2026-12-16: dev stack switched from the two Neon branches to the local container `portal-db` (PostgreSQL 18, schemas student + institute, roles *_app). Data copied
   first (Student 2,667 rows / Institute 13,855 rows, all counts equal to Neon, re-checked identical just before the switch). Env backups: deploy/*/*.neon-backup.env
   (git-ignored). 17 services and the paper-reader worker recreated, all healthy, connections on portal-db only. Neon is no longer written; it holds the pre-switch copy.
+* 2026-12-23: per-student subscription billing built (spec and plan in `docs/superpowers/`): yearly invoices with GST, Razorpay
+  payments and Super-Admin-approved refunds (self-approval allowed since 2026-12-23, owner decision), renewals, test pause after grace, student fee records, reminders (30/15/7/3/1/0 days before
+  due). Verified on the test database and frontend tests only: not deployed, migration `0002` not run on dev or production, no
+  real Razorpay test-mode run yet. Institute admins can add a late-renewed student to a published test (deploy the Student
+  test service BEFORE the Institute exam service). Open: issuer entity and GST details. Guide: `docs/billing/RAZORPAY_SANDBOX.md`.

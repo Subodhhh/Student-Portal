@@ -2,7 +2,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID, uuid4
 
-from sqlalchemy import CheckConstraint, Date, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint, text
+from sqlalchemy import CheckConstraint, Date, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from institute_common.database import Base, JSONType, UTCDateTime, utcnow
@@ -63,12 +63,15 @@ class ProviderSubscription(Base):
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="ACTIVE", server_default="ACTIVE")
     created_by: Mapped[UUID] = mapped_column(nullable=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=utcnow, server_default=text("CURRENT_TIMESTAMP"))
+    # Set only for per-student billing: the year this rate is for and the frozen price of one student.
+    academic_year: Mapped[str | None] = mapped_column(String(9))
+    unit_price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
 
 
 class Invoice(Base):
     __tablename__ = "invoices"
     __table_args__ = (
-        CheckConstraint("status IN ('ISSUED','PAID','PARTIALLY_PAID','VOID')", name="invoices_status_check"),
+        CheckConstraint("status IN ('DRAFT','ISSUED','PAID','PARTIALLY_PAID','VOID')", name="invoices_status_check"),
         CheckConstraint("amount > 0", name="invoices_amount_check"),
     )
 
@@ -82,6 +85,11 @@ class Invoice(Base):
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="ISSUED", server_default="ISSUED")
     created_by: Mapped[UUID] = mapped_column(nullable=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=utcnow, server_default=text("CURRENT_TIMESTAMP"))
+    # Per-student invoices only: what was billed, and (filled when issued) the GST split and both parties' details as they were.
+    academic_year: Mapped[str | None] = mapped_column(String(9))
+    quantity: Mapped[int | None] = mapped_column(Integer)
+    unit_price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    details: Mapped[dict | None] = mapped_column(JSONType)
 
 
 class PaymentRecord(Base):
@@ -131,3 +139,75 @@ class InstituteSetting(Base):
     value: Mapped[dict | None] = mapped_column(JSONType)
     updated_by: Mapped[UUID] = mapped_column(nullable=False)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=utcnow, onupdate=utcnow, server_default=text("CURRENT_TIMESTAMP"))
+
+
+class StudentBillingRecord(Base):
+    """One row per student, institute and academic year. The unique key is what stops a student being billed twice."""
+
+    __tablename__ = "student_billing_records"
+    __table_args__ = (UniqueConstraint("provider_id", "student_id", "academic_year", name="uq_student_billing"),)
+
+    record_id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    provider_id: Mapped[UUID] = mapped_column(ForeignKey("providers.provider_id"), nullable=False)
+    student_id: Mapped[str] = mapped_column(String(20), nullable=False)          # STUnnnnnn, owned by the Student portal
+    academic_year: Mapped[str] = mapped_column(String(9), nullable=False)
+    invoice_id: Mapped[UUID | None] = mapped_column(ForeignKey("invoices.invoice_id"), index=True)   # NULL = not invoiced yet
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=utcnow, server_default=text("CURRENT_TIMESTAMP"))
+
+
+class RenewalRequest(Base):
+    """An institute asking to continue students for the next year. Nothing changes until platform staff confirm it."""
+
+    __tablename__ = "renewal_requests"
+    __table_args__ = (CheckConstraint("status IN ('PENDING','CONFIRMED','REJECTED')", name="renewal_requests_status_check"),)
+
+    request_id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    provider_id: Mapped[UUID] = mapped_column(ForeignKey("providers.provider_id"), nullable=False, index=True)
+    academic_year: Mapped[str] = mapped_column(String(9), nullable=False)        # the NEW year being asked for
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="PENDING", server_default="PENDING")
+    students: Mapped[list] = mapped_column(JSONType, nullable=False)              # [{"student_id": "...", "class_level": "12TH"}]
+    requested_by: Mapped[UUID] = mapped_column(nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=utcnow, server_default=text("CURRENT_TIMESTAMP"))
+    decided_by: Mapped[UUID | None] = mapped_column()
+    decided_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    note: Mapped[str | None] = mapped_column(String(1000))
+
+
+class PaymentAttempt(Base):
+    """A Razorpay order created for an invoice. It is not a payment: money is recorded in payment_records only."""
+
+    __tablename__ = "payment_attempts"
+    __table_args__ = (
+        CheckConstraint("status IN ('CREATED','PAID','EXPIRED')", name="payment_attempts_status_check"),
+        # At most ONE open order per invoice, enforced by the database (two quick clicks cannot make two).
+        Index("uq_payment_attempt_open", "invoice_id", unique=True,
+              sqlite_where=text("status = 'CREATED'"), postgresql_where=text("status = 'CREATED'")),
+    )
+
+    attempt_id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    invoice_id: Mapped[UUID] = mapped_column(ForeignKey("invoices.invoice_id"), nullable=False, index=True)
+    order_id: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="CREATED", server_default="CREATED")
+    created_by: Mapped[UUID] = mapped_column(nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=utcnow, server_default=text("CURRENT_TIMESTAMP"))
+
+
+class RefundRequest(Base):
+    """A refund asked for by one person and approved by another (Super Admin)."""
+
+    __tablename__ = "refund_requests"
+    __table_args__ = (CheckConstraint("status IN ('PENDING','PROCESSING','MANUAL','PROCESSED','REJECTED','FAILED')",
+                                      name="refund_requests_status_check"),)
+
+    request_id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    invoice_id: Mapped[UUID] = mapped_column(ForeignKey("invoices.invoice_id"), nullable=False, index=True)
+    payment_id: Mapped[UUID] = mapped_column(ForeignKey("payment_records.payment_id"), nullable=False)
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    reason: Mapped[str] = mapped_column(String(1000), nullable=False)
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="PENDING", server_default="PENDING")
+    requested_by: Mapped[UUID] = mapped_column(nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=utcnow, server_default=text("CURRENT_TIMESTAMP"))
+    decided_by: Mapped[UUID | None] = mapped_column()
+    decided_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    reference: Mapped[str | None] = mapped_column(String(120))                   # gateway refund id, or the bank reference

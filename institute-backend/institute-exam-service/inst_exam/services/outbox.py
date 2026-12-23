@@ -63,6 +63,17 @@ class HttpExamPublisher:
             raise TransientPublishError("Student database does not have this provider/branch or picture yet (sync pending)")
         raise PermanentPublishError(f"receiver rejected the exam ({r.status_code})")
 
+    def add_student(self, test_id: str, student_id: str) -> None:
+        """Adds one student to a test the Student portal already holds. Safe to repeat."""
+        try:
+            r = self._http.post(f"/tests/{test_id}/students", json={"student_id": student_id})
+        except httpx.TransportError as exc:
+            raise TransientPublishError("the Student portal cannot be reached") from exc
+        if r.status_code == 409:
+            raise PermanentPublishError("the Student portal does not accept a new student for this test (closed or cancelled)")
+        if r.status_code != 200:
+            raise TransientPublishError(f"the Student portal returned {r.status_code}")
+
     def ensure_images(self, wanted: dict[str, tuple[str, "callable"]]) -> None:
         """Make the Student test service hold every picture the exam uses: {checksum: (mime type, loader of the bytes)}. It is asked
         which checksums it lacks, and only those are uploaded (a picture is sent once, however many exams use it)."""
